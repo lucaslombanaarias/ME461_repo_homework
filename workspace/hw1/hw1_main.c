@@ -275,7 +275,8 @@ void main(void)
     ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 10000);
     ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);
     ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 25000); //LLA - Ex 3.2: Changed Timer 2's interrupt function period to 25 ms
-    //LLA - Ex 3.3: If CpuTimer2.InterruptCount has incremented to 3721, then 25000 microseconds * 3721 = 93.025 seconds
+    //LLA - Ex 3.3: this starter code counts Timer 2 interrupts in numTimer2calls, not CpuTimer2.InterruptCount.
+    //LLA - Ex 3.3: If numTimer2calls has incremented to 3721, then 25000 microseconds * 3721 = 93,025,000 microseconds = 93.025 seconds
 
     // Enable CpuTimer Interrupt bit TIE
     CpuTimer0Regs.TCR.all = 0x4000;
@@ -310,22 +311,26 @@ void main(void)
     while(1)
     {
         if (UARTPrint == 1 ) {
-            timeint = timeint+1; 
+            //LLA - Ex 3.5 part g: count one more print
+            timeint = timeint+1;
+            //LLA - Ex 3.5 part h: 0.25 is the 250ms print period in seconds, so timeint*0.25 is the elapsed time
             time = timeint*0.25;
+            //LLA - Ex 3.5 part i: generate the sine sample at this time value
             sinvalue = ampl*sin(2*PI*frequency*time) + offset;
+            //LLA - Ex 3.5 part k: clamp sinvalue to +/- 2.65 before it gets printed
             satvalue = saturate(sinvalue,2.65);
 
             //LLA - Ex 3.5 part l: print timeint as 32-bit int (%ld), time to 2 decimals, sinvalue to 3, satvalue to 2
 			serial_printf(&SerialA,"Timeint = %ld, Time = %.2fsec, Input = %.3f, SatOut = %.2f\r\n",timeint,time,sinvalue,satvalue);
 
             //LLA - Ex 3.5 part o.1: correct formatters - %ld for the 32-bit values, %d for the 16-bit ones
-			serial_printf(&SerialA,"CORRECT: %ld %d %ld %d\r\n",timeint,count16a,count32,count16b);
+			//serial_printf(&SerialA,"CORRECT: %ld %d %ld %d\r\n",timeint,count16a,count32,count16b);
             
             //LLA - Ex 3.5 part o.2: all %d - each read takes 1 word instead of 2, so every value after the first 32-bit one shifts
-			serial_printf(&SerialA,"ALL d:   %d %d %d %d\r\n",timeint,count16a,count32,count16b);
+			//serial_printf(&SerialA,"ALL d:   %d %d %d %d\r\n",timeint,count16a,count32,count16b);
             
             //LLA - Ex 3.5 part o.3: all %ld - each read takes 2 words instead of 1, and the last read runs past the end of the argument list
-			serial_printf(&SerialA,"ALL ld:  %ld %ld %ld %ld\r\n",timeint,count16a,count32,count16b);
+			//serial_printf(&SerialA,"ALL ld:  %ld %ld %ld %ld\r\n",timeint,count16a,count32,count16b);
             
             UARTPrint = 0; //LLA - Ex 3.1: reset UART flag so printf runs only once per timer-set event;
             // or else the very fast cpu clock dependendent while(1) reprints every pass and the rate is no longer periodic
