@@ -43,13 +43,18 @@ uint16_t UARTPrint = 0;
 uint16_t LEDdisplaynum = 0;
 
 //LLA - Ex 3.5: Global Variables
-float sinvalue = 0;      // the generated sine sample
-float time = 0;          // elapsed time in seconds
-float ampl = 3.0;        // amplitude (peak height of the wave)
-float frequency = 0.05;  // wave frequency in Hz
-float offset = 0.25;     // DC offset (shifts the whole wave up)
-int32_t timeint = 0;     // integer sample counter
-float satvalue = 0;
+float sinvalue = 0;      //LLA - Ex 3.5 part a: the generated sine sample
+float time = 0;          //LLA - Ex 3.5 part b: elapsed time in seconds
+float ampl = 3.0;        //LLA - Ex 3.5 part c: amplitude (peak height of the wave)
+float frequency = 0.05;  //LLA - Ex 3.5 part d: wave frequency in Hz
+float offset = 0.25;     //LLA - Ex 3.5 part e: DC offset (shifts the whole wave up)
+int32_t timeint = 0;     //LLA - Ex 3.5 part f: integer sample counter
+float satvalue = 0;      //LLA - Ex 3.5 part j: default saturation value
+
+//LLA - Ex 3.5 part o: extra integers to show %d is 16-bit and %ld is 32-bit on the F28379D
+int32_t count32 = 0;     //LLA - Ex 3.5 part o: 32-bit, needs %ld. Steps by 1000 so it passes 65535 in under 2s, which makes the %d failure visible
+int16_t count16a = 0;    //LLA - Ex 3.5 part o: 16-bit, needs %d
+int16_t count16b = 0;    //LLA - Ex 3.5 part o: 16-bit, needs %d
 
 float saturate(float input, float saturation_limit){
     //LLA - Ex 3.4: clamp input to +/- saturation_limit
@@ -305,13 +310,22 @@ void main(void)
     while(1)
     {
         if (UARTPrint == 1 ) {
-            //LLA - Ex 3.5:
-            timeint = timeint+1;
+            timeint = timeint+1; 
             time = timeint*0.25;
             sinvalue = ampl*sin(2*PI*frequency*time) + offset;
             satvalue = saturate(sinvalue,2.65);
-            //LLA - Ex 3.5: print timeint as 32-bit int (%ld), time to 2 decimals, sinvalue to 3, satvalue to 2
+
+            //LLA - Ex 3.5 part l: print timeint as 32-bit int (%ld), time to 2 decimals, sinvalue to 3, satvalue to 2
 			serial_printf(&SerialA,"Timeint = %ld, Time = %.2fsec, Input = %.3f, SatOut = %.2f\r\n",timeint,time,sinvalue,satvalue);
+
+            //LLA - Ex 3.5 part o.1: correct formatters - %ld for the 32-bit values, %d for the 16-bit ones
+			serial_printf(&SerialA,"CORRECT: %ld %d %ld %d\r\n",timeint,count16a,count32,count16b);
+            
+            //LLA - Ex 3.5 part o.2: all %d - each read takes 1 word instead of 2, so every value after the first 32-bit one shifts
+			serial_printf(&SerialA,"ALL d:   %d %d %d %d\r\n",timeint,count16a,count32,count16b);
+            
+            //LLA - Ex 3.5 part o.3: all %ld - each read takes 2 words instead of 1, and the last read runs past the end of the argument list
+			serial_printf(&SerialA,"ALL ld:  %ld %ld %ld %ld\r\n",timeint,count16a,count32,count16b);
             
             UARTPrint = 0; //LLA - Ex 3.1: reset UART flag so printf runs only once per timer-set event;
             // or else the very fast cpu clock dependendent while(1) reprints every pass and the rate is no longer periodic
@@ -381,7 +395,13 @@ __interrupt void cpu_timer2_isr(void)
     GpioDataRegs.GPATOGGLE.bit.GPIO31 = 1;
 
     numTimer2calls++;
-	
+
+    //LLA - Ex 3.5 part o: modify all three new variables every time Timer 2's ISR runs. 
+    //Different step sizes so it is obvious which value lands in which slot when the formatters are wrong.
+    count32 = count32 + 1000;
+    count16a = count16a + 1;
+    count16b = count16b + 2;
+
 	if ((numTimer2calls % 10) == 0) {
 		UARTPrint = 1;
 	}
