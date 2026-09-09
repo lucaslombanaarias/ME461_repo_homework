@@ -42,6 +42,24 @@ extern uint32_t numRXA;
 uint16_t UARTPrint = 0;
 uint16_t LEDdisplaynum = 0;
 
+//LLA - Ex 3.5: Global Variables
+float sinvalue = 0;      // the generated sine sample
+float time = 0;          // elapsed time in seconds
+float ampl = 3.0;        // amplitude (peak height of the wave)
+float frequency = 0.05;  // wave frequency in Hz
+float offset = 0.25;     // DC offset (shifts the whole wave up)
+int32_t timeint = 0;     // integer sample counter
+float satvalue = 0;
+
+float saturate(float input, float saturation_limit){
+    //LLA - Ex 3.4: clamp input to +/- saturation_limit
+    if(input > saturation_limit)
+        return saturation_limit; 
+    else if (input < -saturation_limit)
+        return -saturation_limit;
+    else
+        return input;
+}
 
 void main(void)
 {
@@ -251,7 +269,8 @@ void main(void)
     // 200MHz CPU Freq,                       Period (in uSeconds)
     ConfigCpuTimer(&CpuTimer0, LAUNCHPAD_CPU_FREQUENCY, 10000);
     ConfigCpuTimer(&CpuTimer1, LAUNCHPAD_CPU_FREQUENCY, 20000);
-    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 40000);
+    ConfigCpuTimer(&CpuTimer2, LAUNCHPAD_CPU_FREQUENCY, 25000); //LLA - Ex 3.2: Changed Timer 2's interrupt function period to 25 ms
+    //LLA - Ex 3.3: If CpuTimer2.InterruptCount has incremented to 3721, then 25000 microseconds * 3721 = 93.025 seconds
 
     // Enable CpuTimer Interrupt bit TIE
     CpuTimer0Regs.TCR.all = 0x4000;
@@ -286,8 +305,16 @@ void main(void)
     while(1)
     {
         if (UARTPrint == 1 ) {
-			serial_printf(&SerialA,"Num Timer2:%ld Num SerialRX: %ld\r\n",numTimer2calls,numRXA);
-            UARTPrint = 0;
+            //LLA - Ex 3.5:
+            timeint = timeint+1;
+            time = timeint*0.25;
+            sinvalue = ampl*sin(2*PI*frequency*time) + offset;
+            satvalue = saturate(sinvalue,2.65);
+            //LLA - Ex 3.5: print timeint as 32-bit int (%ld), time to 2 decimals, sinvalue to 3, satvalue to 2
+			serial_printf(&SerialA,"Timeint = %ld, Time = %.2fsec, Input = %.3f, SatOut = %.2f\r\n",timeint,time,sinvalue,satvalue);
+            
+            UARTPrint = 0; //LLA - Ex 3.1: reset UART flag so printf runs only once per timer-set event;
+            // or else the very fast cpu clock dependendent while(1) reprints every pass and the rate is no longer periodic
         }
     }
 }
