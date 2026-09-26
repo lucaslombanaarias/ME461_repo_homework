@@ -1,0 +1,481 @@
+<title>Baud to Love</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --bg: #130a10; --bg2: #1e1118; --panel: #2b1a22; --line: #7a3a48; --line-soft: #4a2732;
+    --text: #efe5e0; --dim: #a08e92; --accent: #ff5648; --accent-dark: #8f2a2e;
+    --card: #2f1d26; --card-held: #7c2f36; --card-off: #1c1216;
+    --led-on: #ff4d3c; --led-glow: rgba(255, 80, 60, .55); --led-off: #3a2224; --led-rim: #5f2d31;
+    --serif: "Libre Baskerville", Georgia, "Times New Roman", serif;
+    --mono: "IBM Plex Mono", Consolas, Menlo, monospace;
+    color-scheme: dark;
+  }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--serif);
+         background-image: linear-gradient(var(--bg2), var(--bg) 70%); }
+  .wrap { max-width: 920px; margin: 0 auto; padding-inline: 16px; padding-block: 14px 24px;
+          display: flex; flex-direction: column; gap: 14px; }
+
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .brand { font-family: var(--mono); color: var(--accent); letter-spacing: .12em; text-transform: uppercase; font-size: 14px; }
+  .status { font-family: var(--mono); color: var(--dim); font-size: 12px; }
+  .sync { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  .sync .pips { display: flex; gap: 3px; }
+  .sync .pips i { display: block; width: 8px; height: 13px; border-radius: 2px; background: var(--card); }
+  .sync .pips i.on { background: var(--accent); }
+
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; align-items: start; }
+  @media (max-width: 560px) { .stage { grid-template-columns: 1fr; } }
+
+  .portrait { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+  canvas#face { width: 200px; height: 200px; max-width: 100%; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); }
+  .scene-text { flex: 1; min-width: 0; }
+  .headline { font-size: clamp(26px, 5vw, 40px); color: var(--accent); margin: 0 0 6px; text-wrap: balance; }
+  .headline.dim { color: var(--dim); }
+  .sub { font-family: var(--mono); font-size: 15px; color: var(--text); margin: 0 0 10px; font-variant-numeric: tabular-nums; }
+
+  .board { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .grid { display: grid; grid-template-columns: repeat(4, 26px); grid-auto-rows: 26px; gap: 8px; }
+  .led { width: 22px; height: 22px; border-radius: 50%; background: var(--led-off); border: 1px solid var(--led-rim); margin: 2px; transition: background .05s; }
+  .led.on { background: var(--led-on); box-shadow: 0 0 10px 3px var(--led-glow); }
+  .led.blank { visibility: hidden; }
+  .board .label { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+
+  .plate { display: inline-block; font-family: var(--mono); font-size: 14px; padding: 4px 12px; border-radius: 6px;
+           background: var(--accent-dark); border: 1px solid var(--accent); }
+  .textbox { position: relative; background: var(--panel); border: 2px solid var(--line); border-radius: 10px; padding: 16px 18px;
+             min-height: 112px; font-size: 18px; line-height: 1.55; white-space: pre-wrap; }
+  .flash { position: absolute; right: 14px; top: -24px; font-family: var(--mono); font-size: 13px; color: var(--accent); }
+  .flash.down, .flash.nope { color: var(--dim); }
+
+  .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media (max-width: 560px) { .choices { grid-template-columns: 1fr; } }
+  .card { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 8px; background: var(--card);
+          border: 2px solid var(--line-soft); color: var(--text); font: inherit; font-size: 16px; text-align: left; cursor: pointer;
+          min-height: 50px; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+  .card .k { font-family: var(--mono); color: var(--accent); flex: none; }
+  .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .card.held { background: var(--card-held); border-color: var(--accent); }
+  .card.off { background: var(--card-off); color: var(--dim); }
+  .card.off .k { color: var(--dim); }
+  .hint { font-family: var(--mono); font-size: 13px; color: var(--dim); text-align: center; }
+  .hint.blink { animation: blink 1s steps(2, start) infinite; }
+  @keyframes blink { to { visibility: hidden; } }
+  @media (prefers-reduced-motion: reduce) { .hint.blink { animation: none; } .led { transition: none; } }
+
+  .title { text-align: center; padding-block: 12px; }
+  .title h1 { font-size: clamp(44px, 10vw, 72px); color: var(--accent); margin: 0; font-weight: 400; }
+  .title p { font-size: 18px; margin: 6px 0 0; }
+  .rules { font-size: 15px; color: var(--dim); margin: 10px 0 0; }
+  footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  footer button { font: inherit; color: var(--dim); background: none; border: 1px solid var(--line-soft); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+  footer button:focus-visible { outline: 2px solid var(--accent); }
+</style>
+
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">Baud to Love</div>
+      <div class="status" id="status">browser demo: keys 1–4 or the buttons below are the board's push-buttons</div>
+    </div>
+    <div class="sync" id="sync"><span>SYNC</span><span class="pips" id="syncpips"></span><span id="syncnum">6/16</span></div>
+  </header>
+
+  <div class="stage">
+    <div id="scene" class="scene-text"></div>
+    <div class="board">
+      <div class="grid" id="grid"></div>
+      <div class="label">board LEDs (live)</div>
+    </div>
+  </div>
+
+  <div id="textwrap" style="position:relative">
+    <span class="flash" id="flash" hidden></span>
+    <div class="textbox" id="textbox"></div>
+  </div>
+
+  <div class="choices" id="choices"></div>
+  <div class="hint" id="hint"></div>
+
+  <footer>
+    <span>keys 1–4 = buttons · any key continues · Simon: rows 1–4</span>
+    <button id="mute" type="button">sound: off (click to start)</button>
+  </footer>
+</div>
+
+<script>
+const STORY = __STORY__;
+const PHOTO = "__PHOTO__";
+const FACE = {eye_l: [0.40, 0.44], eye_r: [0.60, 0.44], mouth: [0.50, 0.66], scale: 0.85};
+
+// ---------------- LEDs (same bit layout as the firmware: bit n-1 = LED n) ----------------
+const COLS = 3, ROWS = 5, LED16 = 1 << 15;
+const bit = (c, r) => 5 * c + r;
+const mask = (c, r) => 1 << bit(c, r);
+const rowMask = r => mask(0, r) | mask(1, r) | mask(2, r);
+const glyph = rows => { let w = 0; rows.forEach((line, r) => [...line].forEach((ch, c) => { if (ch === "X") w |= mask(c, r); })); return w; };
+const METER_ORDER = [mask(0, 4), mask(1, 4), mask(2, 4)];
+for (let r = 3; r >= 0; r--) for (let c = 0; c < 3; c++) METER_ORDER.push(mask(c, r));
+METER_ORDER.push(LED16);
+const meter = n => { n = Math.max(0, Math.min(16, Math.round(n))); let w = 0; for (let i = 0; i < n; i++) w |= METER_ORDER[i]; return w; };
+const heartbeat = t => { const p = t % 1.0; return (p < 0.12 || (p > 0.24 && p < 0.36)) ? LED16 : 0; };
+const GLYPHS = {
+  heart: glyph(["X.X", "XXX", "XXX", ".X.", "..."]),
+  neutral: glyph(["...", "X.X", "...", "XXX", "..."]),
+  happy: glyph(["...", "X.X", "...", "X.X", ".X."]),
+  angry: glyph(["...", "X.X", "...", ".X.", "X.X"]),
+  sleepy: glyph(["...", "XXX", "...", ".X.", "..."]),
+  surprised: glyph([".X.", ".X.", ".X.", "...", ".X."]),
+  question: glyph(["XXX", "..X", ".XX", "...", ".X."]),
+  x: glyph(["X.X", "X.X", ".X.", "X.X", "X.X"]),
+};
+
+// ---------------- audio (Web Audio, synthesized like audio.py) ----------------
+const NOTE_INDEX = {C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11};
+function noteHz(name) {
+  if (name === "R") return 0;
+  if (typeof name === "number") return name;
+  let n = NOTE_INDEX[name[0]], rest = name.slice(1);
+  if (rest[0] === "#") { n++; rest = rest.slice(1); } else if (rest[0] === "b") { n--; rest = rest.slice(1); }
+  return 440 * Math.pow(2, (parseInt(rest, 10) - 4) + (n - 9) / 12);
+}
+const ROW_TONES = [415, 310, 252, 209];
+const SFX = {
+  select: [[["A5", 35]], "square", 0.18], advance: [[["E5", 30]], "square", 0.15],
+  sync_up: [[["C5", 70], ["G5", 110]], "square", 0.22], sync_down: [[["G4", 90], ["C4", 150]], "square", 0.22],
+  nope: [[[110, 140]], "square", 0.25], start: [[["G4", 60], ["C5", 60], ["E5", 130]], "square", 0.22],
+  row1: [[[ROW_TONES[0], 260]], "square", 0.25], row2: [[[ROW_TONES[1], 260]], "square", 0.25],
+  row3: [[[ROW_TONES[2], 260]], "square", 0.25], row4: [[[ROW_TONES[3], 260]], "square", 0.25],
+  round_ok: [[["C5", 60], ["E5", 60], ["G5", 60], ["C6", 130]], "square", 0.2],
+  win: [[["C5", 90], ["E5", 90], ["G5", 90], ["C6", 90], ["R", 60], ["C6", 240]], "square", 0.25],
+  fail: [[[200, 150], [150, 150], [100, 320]], "square", 0.25],
+};
+const arp = (ms, ...names) => names.map(n => [n, ms]);
+const TRACKS = {
+  title: [arp(200, "A3", "C4", "E4", "A4", "E4", "C4", "F3", "A3", "C4", "F4", "C4", "A3", "C4", "E4", "G4", "C5", "G4", "E4", "G3", "B3", "D4", "G4", "D4", "B3"), "triangle", 0.09],
+  dialogue: [arp(420, "A3", "E4", "C4", "E4", "F3", "C4", "A3", "C4", "C4", "G4", "E4", "G4", "G3", "D4", "B3", "D4"), "sine", 0.07],
+  minigame: [arp(125, "E3", "E3", "G3", "E3", "A3", "E3", "G3", "E3", "E3", "E3", "G3", "E3", "B3", "E3", "G3", "E3"), "square", 0.045],
+  ending_good: [arp(340, "C4", "E4", "G4", "C5", "E5", "G4", "E4", "C4", "F4", "A4", "C5", "F5", "A5", "C5", "A4", "F4"), "sine", 0.08],
+  ending_bad: [[["A4", 600], ["E4", 600], ["C4", 600], ["A3", 900], ["R", 900]], "sine", 0.07],
+};
+const audio = {
+  ctx: null, enabled: false, muted: false, track: null, loopTimer: null,
+  init() {
+    if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
+    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.enabled = true; } catch (e) { this.enabled = false; }
+    if (this.enabled && this.track) { const t = this.track; this.track = null; this.music(t); }
+  },
+  tone(hz, ms, vol, wave, at) {
+    if (!hz) return;
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = wave; o.frequency.value = hz;
+    const s = ms / 1000;
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.004);
+    g.gain.setValueAtTime(vol, at + Math.max(0.005, s - 0.04)); g.gain.linearRampToValueAtTime(0, at + s);
+    o.connect(g).connect(this.ctx.destination); o.start(at); o.stop(at + s + 0.01);
+  },
+  play(name) {
+    if (!this.enabled || this.muted || !SFX[name]) return;
+    const [notes, wave, vol] = SFX[name]; let at = this.ctx.currentTime;
+    for (const [n, ms] of notes) { this.tone(noteHz(n), ms, vol, wave, at); at += ms / 1000; }
+  },
+  music(name) {
+    if (name === this.track) return;
+    this.track = name;
+    if (this.loopTimer) { clearTimeout(this.loopTimer); this.loopTimer = null; }
+    if (!this.enabled || !name || !TRACKS[name]) return;
+    const [notes, wave, vol] = TRACKS[name];
+    const total = notes.reduce((a, [, ms]) => a + ms, 0);
+    const bar = (start) => {
+      if (this.track !== name) return;
+      let at = start;
+      for (const [n, ms] of notes) { if (!this.muted) this.tone(noteHz(n), ms, vol, wave, at); at += ms / 1000; }
+      this.loopTimer = setTimeout(() => bar(at), total - 150);
+    };
+    bar(this.ctx.currentTime + 0.05);
+  },
+  toggleMute() { this.muted = !this.muted; return this.muted; },
+};
+
+// ---------------- state ----------------
+const AFFECTION_MAX = 16, AFFECTION_START = 6;
+const state = { affection: AFFECTION_START, flags: new Set(), nodeId: null, history: [], lastResult: null };
+function addAffection(d) { const b = state.affection; state.affection = Math.max(0, Math.min(AFFECTION_MAX, state.affection + (d | 0))); return state.affection - b; }
+function resetState() { state.affection = AFFECTION_START; state.flags.clear(); state.nodeId = null; state.history.length = 0; state.lastResult = null; }
+const kindOf = n => "choices" in n ? "dialogue" : "minigame" in n ? "minigame" : "ending" in n ? "ending" : "continue";
+
+// ---------------- DOM ----------------
+const $ = id => document.getElementById(id);
+const grid = $("grid"), leds = [];
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < 4; c++) {
+  const d = document.createElement("div"); d.className = "led";
+  if (c === 3 && r !== 4) d.classList.add("blank");
+  d.dataset.bit = c === 3 ? 15 : bit(c, r); grid.appendChild(d); leds.push(d);
+}
+const syncPips = $("syncpips");
+for (let i = 0; i < 16; i++) syncPips.appendChild(document.createElement("i"));
+let lastWord = -1;
+function showLeds(word) {
+  if (word === lastWord) return; lastWord = word;
+  for (const d of leds) d.classList.toggle("on", !!(word >> d.dataset.bit & 1));
+}
+function showSync() {
+  [...syncPips.children].forEach((p, i) => p.classList.toggle("on", i < state.affection));
+  $("syncnum").textContent = state.affection + "/16";
+}
+const held = [false, false, false, false];
+function renderChoices(items) {   // items: [{label, enabled}] (4) or [] ; buttons call press(k)
+  const box = $("choices"); box.innerHTML = "";
+  items.forEach((it, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "card" + (it.enabled ? "" : " off") + (held[i] ? " held" : "");
+    b.innerHTML = `<span class="k">[${i + 1}]</span><span></span>`; b.lastChild.textContent = it.label; b.dataset.k = i + 1;
+    b.addEventListener("pointerdown", e => { e.preventDefault(); press(i + 1); });
+    box.appendChild(b);
+  });
+}
+function setHint(text, blink) { const h = $("hint"); h.textContent = text || ""; h.classList.toggle("blink", !!blink); }
+function setScene(html) { $("scene").innerHTML = html; }
+function setText(text) { $("textbox").textContent = text; }
+function showFlash(kind) { const f = $("flash"); if (!kind) { f.hidden = true; return; } f.hidden = false; f.className = "flash " + kind; f.textContent = {up: "sync +", down: "sync -", nope: "(not yet)"}[kind]; }
+
+// ---------------- portrait (photo + expression overlay) ----------------
+const faceCanvas = document.createElement("canvas"); faceCanvas.id = "face"; faceCanvas.width = 400; faceCanvas.height = 400;
+const photo = new Image(); let photoReady = false; photo.onload = () => { photoReady = true; }; photo.src = PHOTO;
+function drawFace(face, t) {
+  const g = faceCanvas.getContext("2d"), W = faceCanvas.width;
+  g.clearRect(0, 0, W, W);
+  if (photoReady) g.drawImage(photo, 0, 0, W, W); else { g.fillStyle = "#70161c"; g.fillRect(0, 0, W, W); }
+  const s = W / 240 * FACE.scale, SILK = "#dfd2c8", OUT = "#150a0c", ACC = "#ff5648";
+  const eyeL = [FACE.eye_l[0] * W, FACE.eye_l[1] * W], eyeR = [FACE.eye_r[0] * W, FACE.eye_r[1] * W], mouth = [FACE.mouth[0] * W, FACE.mouth[1] * W];
+  const blink = (t % 4) > 3.85, stroke = 4 * s;
+  const passes = [[OUT, 3], [SILK, 0]];
+  const line = (a, b, col, ex) => { g.strokeStyle = col; g.lineWidth = stroke + ex; g.lineCap = "round"; g.beginPath(); g.moveTo(...a); g.lineTo(...b); g.stroke(); };
+  const circle = (c, r, col, ex, w) => { g.beginPath(); g.arc(c[0], c[1], r + ex, 0, Math.PI * 2); if (w) { g.strokeStyle = col; g.lineWidth = w + ex; g.stroke(); } else { g.fillStyle = col; g.fill(); } };
+  const arc = (c, rx, ry, a0, a1, col, ex) => { g.strokeStyle = col; g.lineWidth = stroke + ex; g.beginPath(); g.ellipse(c[0], c[1], rx + ex, ry + ex, 0, a0, a1); g.stroke(); };
+  const heart = (x, y, sz, col) => { g.fillStyle = col; g.beginPath(); g.arc(x - sz / 2, y - sz / 4, sz / 2, 0, Math.PI * 2); g.arc(x + sz / 2, y - sz / 4, sz / 2, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.moveTo(x - sz, y - sz / 4 + 1); g.lineTo(x + sz, y - sz / 4 + 1); g.lineTo(x, y + sz); g.closePath(); g.fill(); };
+  for (const [col, ex] of passes) {
+    for (const [x, y] of [eyeL, eyeR]) {
+      if (blink || face === "sleepy") line([x - 11 * s, y], [x + 11 * s, y], col, ex);
+      else if (face === "surprised") { circle([x, y], 14 * s, col, ex, 3 * s); circle([x, y], 5 * s, col, ex); }
+      else if (face === "heart") heart(x, y, 12 * s + ex, col === SILK ? ACC : col);
+      else if (face === "happy") arc([x, y], 12 * s, 10 * s, 0, Math.PI, col, ex);
+      else circle([x, y], 8 * s, col, ex);
+    }
+    if (face === "angry") for (const [[x, y], sg] of [[eyeL, -1], [eyeR, 1]]) line([x + sg * 14 * s, y - 22 * s], [x - sg * 12 * s, y - 12 * s], col, ex);
+    else if (face === "question") line([eyeR[0] - 14 * s, eyeR[1] - 24 * s], [eyeR[0] + 14 * s, eyeR[1] - 20 * s], col, ex);
+    const [mx, my] = mouth;
+    if (face === "happy" || face === "heart") arc([mx, my - 5 * s], 30 * s, 15 * s, 0, Math.PI, col, ex);
+    else if (face === "angry") arc([mx, my + 13 * s], 26 * s, 13 * s, Math.PI, 2 * Math.PI, col, ex);
+    else if (face === "surprised") circle([mx, my + 4 * s], 10 * s, col, ex, 3 * s);
+    else if (face === "sleepy") line([mx - 12 * s, my + 2], [mx + 12 * s, my + 2], col, ex);
+    else line([mx - 22 * s, my], [mx + 22 * s, my], col, ex);
+  }
+  if (face === "heart" || face === "happy" || face === "surprised") {
+    g.fillStyle = "#d2505a"; for (const [[x, y], sg] of [[eyeL, -1], [eyeR, 1]]) circle([x + sg * 8 * s, y + 22 * s], 9 * s, "#d2505a", 0);
+  }
+}
+
+// ---------------- scenes ----------------
+const stack = [];
+const current = () => stack[stack.length - 1];
+function push(s) { stack.push(s); s.enter(); }
+function pop(result) { stack.pop(); if (current()) current().resume(result); }
+function replace(s) { stack.pop(); push(s); }
+const base = () => ({ t: 0, enter() {}, resume() {}, onButton() {}, update() {}, render() {}, ledFrame() { return 0; } });
+
+function TitleScene() {
+  const s = base();
+  s.enter = () => { s.t = 0; audio.music("title"); };
+  s.onButton = () => { if (s.t > 0.3) { audio.play("start"); replace(DialogueScene()); } };
+  s.update = dt => { s.t += dt; };
+  s.render = () => {
+    setScene(`<div class="title"><h1>Baud to Love</h1><p>a dating sim for one (1) RedBoard</p></div>`);
+    setText("You're in the lab. It's 2 AM. The board is plugged in.\nOn the real thing the 16 LEDs on the right are the board's own LEDs and the four buttons are its push-buttons.");
+    renderChoices([]); setHint("press any button (or any key) to start", true); showFlash(null);
+  };
+  s.ledFrame = () => meter(Math.round((Math.sin(s.t * 1.3) + 1) / 2 * 15)) | heartbeat(s.t);
+  return s;
+}
+
+const TYPE_CPS = 45, METER_FLASH = 1.0, HIGH_AFFECTION = 12;
+function DialogueScene(start) {
+  const s = base();
+  let node = null, nodeId = null, shown = 0, meterUntil = -1, meterValue = 0, flash = null, pending = null;
+  const text = () => (node && node.text) || "";
+  const done = () => shown >= text().length;
+  s.enter = () => { audio.music("dialogue"); goto(start || state.nodeId || STORY.start); };
+  s.resume = result => {
+    if (!node || kindOf(node) !== "minigame") return;
+    state.lastResult = result; audio.music("dialogue");
+    const br = node[result && result.won ? "on_win" : "on_lose"];
+    applyAffection(br.affection || 0); go(br.next);
+  };
+  function applyAffection(d) {
+    const ch = addAffection(d);
+    if (ch) { meterValue = state.affection; meterUntil = s.t + METER_FLASH; flash = [ch > 0 ? "up" : "down", s.t + METER_FLASH]; audio.play(ch > 0 ? "sync_up" : "sync_down"); }
+    return ch;
+  }
+  function go(id) { const k = kindOf(STORY.nodes[id]); if ((k === "ending" || k === "minigame") && s.t < meterUntil) pending = [id, meterUntil]; else goto(id); }
+  function goto(id) {
+    let n = STORY.nodes[id], k = kindOf(n), hops = 0;
+    while (k === "ending" && "else" in n && state.affection < (n.min_affection || 0) && hops++ < 20) { id = n.else; n = STORY.nodes[id]; k = kindOf(n); }
+    node = n; nodeId = id; state.history.push(id); shown = 0; pending = null;
+    if (k === "dialogue" || k === "continue") state.nodeId = id;
+    if (k === "ending") replace(EndingScene(n));
+    else if (k === "minigame") push(SimonScene(n));
+  }
+  const enabled = c => !c.requires || state.flags.has(c.requires);
+  s.isChoice = () => !!node && kindOf(node) === "dialogue" && done() && !pending;
+  s.onButton = k => {
+    if (!node || pending) return;
+    if (!done()) { shown = text().length; return; }
+    const kind = kindOf(node);
+    if (kind === "continue") { audio.play("advance"); go(node.next); }
+    else if (kind === "dialogue") {
+      const c = node.choices[k - 1];
+      if (!enabled(c)) { flash = ["nope", s.t + 0.4]; audio.play("nope"); return; }
+      if (!applyAffection(c.affection || 0)) audio.play("select");
+      (c.sets || []).forEach(f => state.flags.add(f));
+      go(c.next);
+    }
+  };
+  s.update = dt => { s.t += dt; shown += TYPE_CPS * dt; if (pending && s.t >= pending[1]) { const id = pending[0]; pending = null; goto(id); } };
+  s.ledFrame = () => {
+    if (s.t < meterUntil) return meter(meterValue);
+    let w = GLYPHS[(node && node.mood) || "neutral"] || GLYPHS.neutral;
+    if (state.affection >= HIGH_AFFECTION || (node && node.heartbeat)) w |= heartbeat(s.t);
+    return w;
+  };
+  s.render = () => {
+    if (!node) return;
+    const face = node.face || node.mood || "neutral";
+    if (!$("face")) setScene("");
+    const sc = $("scene");
+    if (!sc.contains(faceCanvas)) { sc.innerHTML = `<div class="portrait"></div>`; sc.firstChild.appendChild(faceCanvas); sc.firstChild.insertAdjacentHTML("beforeend", `<div><span class="plate">${node.speaker || "RED"}</span></div>`); }
+    else sc.querySelector(".plate").textContent = node.speaker || "RED";
+    drawFace(face, s.t);
+    setText(text().slice(0, Math.floor(shown)));
+    showFlash(flash && s.t < flash[1] ? flash[0] : null);
+    const kind = kindOf(node);
+    if (kind === "dialogue") { renderChoices(node.choices.map(c => ({label: done() ? c.label : "...", enabled: enabled(c) && !pending}))); setHint(""); }
+    else if (kind === "continue") { renderChoices([]); setHint(done() ? "press any button" : "", done()); }
+    else { renderChoices([]); setHint(""); }
+  };
+  return s;
+}
+
+const ON_START = 0.55, ON_MIN = 0.25, ON_STEP = 0.05, GAP = 0.16, LEAD_IN = 0.7, INPUT_TIMEOUT = 3.0, PRESS_FLASH = 0.18, ROUND_OK_TIME = 0.9, FAIL_TIME = 1.5, INTRO_LOCK = 0.3;
+const PIPS = [mask(0, 4), mask(1, 4), mask(2, 4), LED16];
+function SimonScene(node) {
+  const s = base();
+  const target = Math.max(1, node.rounds || 5);
+  let phase = "intro", phaseT = 0, seq = [], round = 0, completed = 0, step = 0, stepT = 0, lit = 0, pressUntil = 0, lastPress = 0, failReason = "";
+  const onSec = () => Math.max(ON_MIN, ON_START - ON_STEP * (round - 1));
+  const setPhase = p => { phase = p; phaseT = s.t; };
+  const startRound = () => { round++; seq.push(1 + Math.floor(Math.random() * 4)); step = -1; lit = 0; stepT = s.t; setPhase("show"); };
+  const showStep = () => { lit = seq[step]; stepT = s.t; audio.play("row" + lit); };
+  const fail = r => { failReason = r; setPhase("fail"); lit = 0; audio.play("fail"); };
+  s.enter = () => { audio.music("minigame"); };
+  s.onButton = k => {
+    if (phase === "intro") { if (s.t > INTRO_LOCK) { audio.play("start"); startRound(); } }
+    else if (phase === "input") {
+      lastPress = s.t; lit = k; pressUntil = s.t + PRESS_FLASH; audio.play("row" + k);
+      if (k !== seq[step]) { fail("wrong"); return; }
+      if (++step === seq.length) { completed = round; setPhase("round_ok"); audio.play(completed >= target ? "win" : "round_ok"); }
+    }
+  };
+  s.update = dt => {
+    s.t += dt;
+    if (phase === "show") {
+      const el = s.t - stepT;
+      if (step < 0) { if (el >= LEAD_IN) { step = 0; showStep(); } return; }
+      if (lit && el >= onSec()) lit = 0;
+      if (el >= onSec() + GAP) { if (++step < seq.length) showStep(); else { step = 0; lastPress = s.t; setPhase("input"); } }
+    } else if (phase === "input") {
+      if (s.t >= pressUntil) lit = 0;
+      if (s.t - lastPress > INPUT_TIMEOUT) fail("timeout");
+    } else if (phase === "round_ok") {
+      if (s.t - phaseT >= ROUND_OK_TIME) { if (completed >= target) pop({won: true, rounds: completed}); else startRound(); }
+    } else if (phase === "fail") { if (s.t - phaseT >= FAIL_TIME) pop({won: false, rounds: completed}); }
+  };
+  const pips = () => { const n = Math.min(4, Math.ceil(completed * 4 / target)); let w = 0; for (let i = 0; i < n; i++) w |= PIPS[i]; return w; };
+  s.ledFrame = () => {
+    if (phase === "intro") return Math.floor(s.t * 2) % 2 === 0 ? GLYPHS.question : 0;
+    if (phase === "show" || phase === "input") return (lit ? rowMask(lit - 1) : 0) | pips();
+    if (phase === "round_ok") return meter(Math.floor(Math.min(1, (s.t - phaseT) / ROUND_OK_TIME) * 16));
+    return Math.floor((s.t - phaseT) * 4) % 2 === 0 ? GLYPHS.x : 0;
+  };
+  s.render = () => {
+    if (phase === "intro") {
+      setScene(`<h2 class="headline">Simon Says</h2><p class="sub">minigame</p><p class="rules">RED lights a row of LEDs on the board. Press the button with the same number. Each round adds one step; you have ${INPUT_TIMEOUT} s per press. Survive ${target} rounds to win.</p>`);
+      setText(node.intro || ""); renderChoices([]); setHint("press any button when ready", true); showFlash(null); return;
+    }
+    let head, sub, dim = false;
+    if (phase === "show") { head = `Round ${round} of ${target}`; sub = "watch the board..."; }
+    else if (phase === "input") { head = `Round ${round} of ${target}`; sub = `your turn (${step}/${seq.length})   ${Math.max(0, INPUT_TIMEOUT - (s.t - lastPress)).toFixed(1)} s`; }
+    else if (phase === "round_ok") { head = completed >= target ? "You win!" : `Round ${round} clear`; sub = ""; }
+    else { head = failReason === "timeout" ? "Too slow." : "Wrong bit."; sub = `${completed} round${completed === 1 ? "" : "s"} completed`; dim = true; }
+    setScene(`<h2 class="headline${dim ? " dim" : ""}">${head}</h2><p class="sub">${sub}</p>`);
+    setText(`progress: ${completed}/${target}\nbuttons 1–4 = LED rows top to bottom`);
+    const items = [1, 2, 3, 4].map(k => ({label: "row " + k, enabled: true}));
+    const savedHeld = held.slice(); if (lit) held[lit - 1] = true;
+    renderChoices(items); for (let i = 0; i < 4; i++) held[i] = savedHeld[i];
+    setHint(""); showFlash(null);
+  };
+  return s;
+}
+
+const FADE_SECONDS = 4.0;
+function EndingScene(node) {
+  const s = base();
+  s.enter = () => { s.t = 0; audio.music({good: "ending_good", neutral: "dialogue", bad: "ending_bad"}[node.ending]); };
+  s.onButton = () => { if (s.t > 1.0) { resetState(); replace(TitleScene()); } };
+  s.update = dt => { s.t += dt; };
+  s.render = () => {
+    const sc = $("scene");
+    if (!sc.contains(faceCanvas)) {
+      sc.innerHTML = `<h2 class="headline${node.ending === "bad" ? " dim" : ""}"></h2><p class="sub">ending: ${node.ending}</p><div class="portrait"></div>`;
+      sc.querySelector(".headline").textContent = node.title; sc.querySelector(".portrait").appendChild(faceCanvas);
+    }
+    drawFace({good: "heart", neutral: "neutral", bad: "sleepy"}[node.ending], s.t);
+    setText(node.text); renderChoices([]); setHint("press any button to try again", s.t > 1); showFlash(null);
+  };
+  s.ledFrame = () => {
+    if (node.ending === "good") return GLYPHS.heart | heartbeat(s.t);
+    if (node.ending === "neutral") return Math.floor(s.t * 1.5) % 2 === 0 ? GLYPHS.question : 0;
+    return meter(Math.max(0, 16 - Math.floor(s.t / FADE_SECONDS * 16)));
+  };
+  return s;
+}
+
+// ---------------- input + loop ----------------
+function press(k) {
+  audio.init(); updateMuteLabel();
+  held[k - 1] = true; setTimeout(() => { held[k - 1] = false; }, 120);
+  if (current()) current().onButton(k);
+}
+document.addEventListener("keydown", e => {
+  if (e.repeat) return;
+  const k = {Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4}[e.code];
+  if (k) { e.preventDefault(); press(k); return; }
+  if (e.key === "m" || e.key === "M") { toggleMute(); return; }
+  const sc = current();
+  if (sc && !(sc.isChoice && sc.isChoice()) && (e.key === " " || e.key === "Enter")) { e.preventDefault(); press(1); }
+});
+function updateMuteLabel() { $("mute").textContent = !audio.enabled ? "sound: off (click to start)" : audio.muted ? "sound: muted (M)" : "sound: on (M)"; }
+function toggleMute() { audio.init(); audio.toggleMute(); updateMuteLabel(); }
+$("mute").addEventListener("click", toggleMute);
+
+push(TitleScene());
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.1); last = now;
+  const sc = current(); if (!sc) return;
+  sc.update(dt);
+  const top = current(); if (top) { top.render(); showLeds(top.ledFrame() & 0xFFFF); }
+  showSync();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
