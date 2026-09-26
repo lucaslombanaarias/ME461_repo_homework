@@ -249,10 +249,10 @@ Rules:
 
 | Scene | LEDs |
 |---|---|
-| Title | slow "breathing" fill/unfill, LED16 heartbeat |
-| Dialogue | **RED's mood glyph** for the current node (heart, neutral, angry, `?`, `!`, sleepy). After a choice with an affection delta: 0.8 s flash of the **affection meter** (0–16), then back to the glyph. High affection → LED16 pulses. |
-| Simon Says | button k ↔ **row k−1** (3 LEDs each, rows 0–3). Row 4 + LED16 = 4 progress pips for the current round. Round success: quick full-grid sweep; failure: `X` glyph blink ×2. |
-| Ending | good: heart glyph with LED16 heartbeat + digits counting the final affection; neutral: `?`; bad: LEDs go out one by one, last one is LED16 |
+| Title | slow "breathing" meter, LED16 heartbeat |
+| Dialogue | **RED's mood glyph** for the current node (heart, neutral, happy, angry, `?`, `!`, `X`, sleepy). After a choice with an affection delta: 1 s flash of the **affection meter** (0–16, bottom row up, LED16 last), then back to the glyph. Affection ≥ 12 → LED16 heartbeat. If the next node would leave the dialogue (ending/minigame) the transition waits for the flash. |
+| Simon Says | button k ↔ **row k−1** (3 LEDs each, rows 0–3). Row 4 + LED16 = 4 progress pips. Round clear: meter sweep; failure: blinking `X`. |
+| Ending | good: heart + LED16 heartbeat; neutral: blinking `?`; bad: LEDs go out one by one over 4 s |
 
 ### 3.9 Simon Says (`scenes/simon.py`)
 
