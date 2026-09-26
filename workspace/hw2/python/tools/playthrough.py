@@ -32,9 +32,12 @@ failed = []
 
 
 def key(k, hold=0.12):
-    pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=k, mod=0, unicode="", scancode=0))
-    time.sleep(hold)
-    pygame.event.post(pygame.event.Event(pygame.KEYUP, key=k, mod=0, unicode="", scancode=0))
+    try:
+        pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=k, mod=0, unicode="", scancode=0))
+        time.sleep(hold)
+        pygame.event.post(pygame.event.Event(pygame.KEYUP, key=k, mod=0, unicode="", scancode=0))
+    except pygame.error:            # the window already closed (after Esc)
+        return
     time.sleep(0.15)
 
 
