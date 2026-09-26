@@ -1,0 +1,185 @@
+"""Simon Says on the LED grid.
+
+RED lights one of the four rows (row k-1 belongs to button k); the player
+repeats the growing pattern with the buttons.  The bottom row plus LED16 are
+four progress pips.  Reaching `rounds` (from the story node) wins.
+
+Phases:  intro -> show -> input -> (round_ok -> show ... | fail)
+The scene pops itself with {"won": bool, "rounds": completed}.
+"""
+
+import random
+
+import leds
+import ui
+from audio import audio
+from engine import Scene
+
+ON_START, ON_MIN, ON_STEP = 0.55, 0.25, 0.05   # seconds a row stays lit while showing
+GAP = 0.16                                     # dark gap between shown steps
+INPUT_TIMEOUT = 3.0                            # seconds of silence = fail
+PRESS_FLASH = 0.18                             # how long a pressed row echoes
+ROUND_OK_TIME = 0.9
+FAIL_TIME = 1.5
+INTRO_LOCK = 0.3                               # ignore the press that opened the scene
+
+PAD_RECTS = [(70, 250, 190, 110), (290, 250, 190, 110), (510, 250, 190, 110), (730, 250, 190, 110)]
+PIPS = [leds.mask(0, 4), leds.mask(1, 4), leds.mask(2, 4), leds.LED16]
+
+
+class SimonScene(Scene):
+    def __init__(self, node, state, rng=None):
+        self.node = node
+        self.target = max(1, int(node.get("rounds", 5)))
+        self.rng = rng or random.Random()
+        self.t = 0.0
+        self.phase = "intro"
+        self.phase_t = 0.0
+        self.seq = []
+        self.round = 0          # round being played (1-based)
+        self.completed = 0      # rounds finished
+        self.step = 0           # show: step being shown / input: step expected
+        self.step_t = 0.0
+        self.lit = 0            # row (1..4) currently lit, 0 = none
+        self.press_until = 0.0
+        self.last_press_t = 0.0
+        self.result = None
+
+    # -- helpers --------------------------------------------------------
+
+    def enter(self, state):
+        self.state = state
+        audio.music("minigame")
+
+    def _set_phase(self, phase):
+        self.phase, self.phase_t = phase, self.t
+
+    def on_seconds(self):
+        return max(ON_MIN, ON_START - ON_STEP * (self.round - 1))
+
+    def _start_round(self):
+        self.round += 1
+        self.seq.append(self.rng.randint(1, 4))
+        self.step = 0
+        self._set_phase("show")
+        self._show_step()
+
+    def _show_step(self):
+        self.lit = self.seq[self.step]
+        self.step_t = self.t
+        audio.play(f"row{self.lit}")
+
+    def _fail(self):
+        self._set_phase("fail")
+        self.lit = 0
+        audio.play("fail")
+
+    def _pop(self, won):
+        self.result = {"won": won, "rounds": self.completed}
+        self.manager.pop(self.result)
+
+    # -- input ----------------------------------------------------------
+
+    def on_button(self, k):
+        if self.phase == "intro":
+            if self.t > INTRO_LOCK:
+                audio.play("start")
+                self._start_round()
+        elif self.phase == "input":
+            self.last_press_t = self.t
+            self.lit = k
+            self.press_until = self.t + PRESS_FLASH
+            audio.play(f"row{k}")
+            if k != self.seq[self.step]:
+                self._fail()
+                return
+            self.step += 1
+            if self.step == len(self.seq):
+                self.completed = self.round
+                self._set_phase("round_ok")
+                audio.play("win" if self.completed >= self.target else "round_ok")
+        # show / round_ok / fail: presses are ignored
+
+    # -- per frame ------------------------------------------------------
+
+    def update(self, dt):
+        self.t += dt
+        if self.phase == "show":
+            elapsed = self.t - self.step_t
+            if self.lit and elapsed >= self.on_seconds():
+                self.lit = 0
+            if elapsed >= self.on_seconds() + GAP:
+                self.step += 1
+                if self.step < len(self.seq):
+                    self._show_step()
+                else:
+                    self.step = 0
+                    self.last_press_t = self.t
+                    self._set_phase("input")
+        elif self.phase == "input":
+            if self.t >= self.press_until:
+                self.lit = 0
+            if self.t - self.last_press_t > INPUT_TIMEOUT:
+                self._fail()
+        elif self.phase == "round_ok":
+            if self.t - self.phase_t >= ROUND_OK_TIME:
+                if self.completed >= self.target:
+                    self._pop(True)
+                else:
+                    self._start_round()
+        elif self.phase == "fail":
+            if self.t - self.phase_t >= FAIL_TIME:
+                self._pop(False)
+
+    def pips(self):
+        n = round(self.completed / self.target * 4)
+        word = 0
+        for m in PIPS[:n]:
+            word |= m
+        return word
+
+    def led_frame(self):
+        if self.phase == "intro":
+            return leds.GLYPHS["question"] if int(self.t * 2) % 2 == 0 else 0
+        if self.phase in ("show", "input"):
+            return leds.blend(leds.row_mask(self.lit - 1) if self.lit else 0, self.pips())
+        if self.phase == "round_ok":
+            progress = min(1.0, (self.t - self.phase_t) / ROUND_OK_TIME)
+            return leds.meter(int(progress * 16))
+        blink = int((self.t - self.phase_t) * 4) % 2 == 0
+        return leds.GLYPHS["x"] if blink else 0
+
+    def draw(self, screen):
+        ui.draw_background(screen)
+        ui.draw_header(screen, "Baud to Love", "minigame: simon says")
+        if self.phase == "intro":
+            ui.draw_panel(screen, (120, 130, 720, 230))
+            y = 150 + ui.draw_text(screen, self.node.get("intro", ""), ui.font(22), ui.TEXT, 144, 150, width=672)
+            rules = (f"RED lights a row of LEDs on the board. Press the button with the same number.\n"
+                     f"Each round adds one step. Survive {self.target} rounds to win.")
+            ui.draw_text(screen, rules, ui.font(18), ui.DIM, 144, y + 10, width=672)
+            ui.draw_hint(screen, "press any button when ready", ui.W // 2, 420, self.t)
+            return
+
+        if self.phase == "show":
+            headline, sub = f"Round {self.round} of {self.target}", "watch the board..."
+        elif self.phase == "input":
+            headline, sub = f"Round {self.round} of {self.target}", f"your turn  ({self.step}/{len(self.seq)})"
+        elif self.phase == "round_ok":
+            headline, sub = ("You win!" if self.completed >= self.target else f"Round {self.round} clear"), ""
+        else:
+            headline, sub = "Wrong bit.", f"{self.completed} round{'s' if self.completed != 1 else ''} completed"
+        img = ui.font(40).render(headline, True, ui.ACCENT if self.phase != "fail" else ui.DIM)
+        screen.blit(img, img.get_rect(center=(ui.W // 2, 120)))
+        if sub:
+            img = ui.font(20, mono=True).render(sub, True, ui.TEXT)
+            screen.blit(img, img.get_rect(center=(ui.W // 2, 170)))
+
+        held = self.manager.held if self.manager else [False] * 4
+        for i, rect in enumerate(PAD_RECTS):
+            lit = self.lit == i + 1
+            ui.draw_choice_card(screen, rect, i + 1, f"row {i + 1}", held=lit or held[i])
+        pips = f"progress: {self.completed}/{self.target}"
+        img = ui.font(16, mono=True).render(pips, True, ui.DIM)
+        screen.blit(img, img.get_rect(center=(ui.W // 2, 400)))
+        ui.draw_hint(screen, "buttons 1-4 = rows top to bottom on the board", ui.W // 2, 540)
