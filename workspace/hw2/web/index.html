@@ -73,6 +73,7 @@
   .title p { font-size: 18px; margin: 6px 0 0; }
   .rules { font-size: 15px; color: var(--dim); margin: 10px 0 0; }
   footer { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-family: var(--mono); font-size: 12px; color: var(--dim); }
+  .sound { display: flex; gap: 8px; flex-wrap: wrap; }
   footer button { font: inherit; color: var(--dim); background: none; border: 1px solid var(--line-soft); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
   footer button:focus-visible { outline: 2px solid var(--accent); }
 </style>
@@ -103,8 +104,8 @@
   <div class="hint" id="hint"></div>
 
   <footer>
-    <span>keys 1–4 = buttons · any key continues · Simon: rows 1–4</span>
-    <button id="mute" type="button">sound: off (click to start)</button>
+    <span>keys 1–4 = buttons · any key continues · Simon: rows 1–4 · M mute · N music</span>
+    <span class="sound"><button id="music" type="button">music: on (N)</button><button id="mute" type="button">sound: off (click to start)</button></span>
   </footer>
 </div>
 
@@ -164,25 +165,39 @@ const TRACKS = {
   ending_bad: [[["A4", 600], ["E4", 600], ["C4", 600], ["A3", 900], ["R", 900]], "sine", 0.07],
 };
 const audio = {
-  ctx: null, enabled: false, muted: false, track: null, loopTimer: null,
+  ctx: null, enabled: false, muted: false, musicOn: true, track: null, loopTimer: null, master: null, musicGain: null, sfxGain: null,
   init() {
     if (this.ctx) { if (this.ctx.state === "suspended") this.ctx.resume(); return; }
-    try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); this.enabled = true; } catch (e) { this.enabled = false; }
+    try {
+      this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+      // everything goes through gain nodes so mute/music-off are instant, even for notes already queued
+      this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination);
+      this.musicGain = this.ctx.createGain(); this.musicGain.connect(this.master);
+      this.sfxGain = this.ctx.createGain(); this.sfxGain.connect(this.master);
+      this.enabled = true;
+      this.applyGains();
+    } catch (e) { this.enabled = false; }
     if (this.enabled && this.track) { const t = this.track; this.track = null; this.music(t); }
   },
-  tone(hz, ms, vol, wave, at) {
+  applyGains() {
+    if (!this.enabled) return;
+    const t = this.ctx.currentTime;
+    this.master.gain.setTargetAtTime(this.muted ? 0 : 1, t, 0.01);
+    this.musicGain.gain.setTargetAtTime(this.musicOn ? 1 : 0, t, 0.01);
+  },
+  tone(hz, ms, vol, wave, at, out) {
     if (!hz) return;
     const o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = wave; o.frequency.value = hz;
     const s = ms / 1000;
     g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vol, at + 0.004);
     g.gain.setValueAtTime(vol, at + Math.max(0.005, s - 0.04)); g.gain.linearRampToValueAtTime(0, at + s);
-    o.connect(g).connect(this.ctx.destination); o.start(at); o.stop(at + s + 0.01);
+    o.connect(g).connect(out); o.start(at); o.stop(at + s + 0.01);
   },
   play(name) {
     if (!this.enabled || this.muted || !SFX[name]) return;
     const [notes, wave, vol] = SFX[name]; let at = this.ctx.currentTime;
-    for (const [n, ms] of notes) { this.tone(noteHz(n), ms, vol, wave, at); at += ms / 1000; }
+    for (const [n, ms] of notes) { this.tone(noteHz(n), ms, vol, wave, at, this.sfxGain); at += ms / 1000; }
   },
   music(name) {
     if (name === this.track) return;
@@ -194,12 +209,13 @@ const audio = {
     const bar = (start) => {
       if (this.track !== name) return;
       let at = start;
-      for (const [n, ms] of notes) { if (!this.muted) this.tone(noteHz(n), ms, vol, wave, at); at += ms / 1000; }
+      for (const [n, ms] of notes) { this.tone(noteHz(n), ms, vol, wave, at, this.musicGain); at += ms / 1000; }
       this.loopTimer = setTimeout(() => bar(at), total - 150);
     };
     bar(this.ctx.currentTime + 0.05);
   },
-  toggleMute() { this.muted = !this.muted; return this.muted; },
+  toggleMute() { this.muted = !this.muted; this.applyGains(); return this.muted; },
+  toggleMusic() { this.musicOn = !this.musicOn; this.applyGains(); return this.musicOn; },
 };
 
 // ---------------- state ----------------
@@ -538,13 +554,19 @@ document.addEventListener("keydown", e => {
   const k = {Digit1: 1, Digit2: 2, Digit3: 3, Digit4: 4, Numpad1: 1, Numpad2: 2, Numpad3: 3, Numpad4: 4}[e.code];
   if (k) { e.preventDefault(); press(k); return; }
   if (e.key === "m" || e.key === "M") { toggleMute(); return; }
+  if (e.key === "n" || e.key === "N") { toggleMusic(); return; }
   if (e.key === "b" || e.key === "B") { setBody(body === "a" ? "b" : "a"); return; }
   const sc = current();
   if (sc && !(sc.isChoice && sc.isChoice()) && (e.key === " " || e.key === "Enter")) { e.preventDefault(); press(1); }
 });
-function updateMuteLabel() { $("mute").textContent = !audio.enabled ? "sound: off (click to start)" : audio.muted ? "sound: muted (M)" : "sound: on (M)"; }
+function updateMuteLabel() {
+  $("mute").textContent = !audio.enabled ? "sound: off (click to start)" : audio.muted ? "sound: muted (M)" : "sound: on (M)";
+  $("music").textContent = audio.musicOn ? "music: on (N)" : "music: off (N)";
+}
 function toggleMute() { audio.init(); audio.toggleMute(); updateMuteLabel(); }
+function toggleMusic() { audio.init(); audio.toggleMusic(); updateMuteLabel(); }
 $("mute").addEventListener("click", toggleMute);
+$("music").addEventListener("click", toggleMusic);
 
 push(TitleScene());
 let last = performance.now();

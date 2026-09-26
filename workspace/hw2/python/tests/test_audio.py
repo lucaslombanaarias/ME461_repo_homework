@@ -51,6 +51,7 @@ class Playback(unittest.TestCase):
         a.music("title")
         a.stop_music()
         self.assertTrue(a.toggle_mute())
+        self.assertFalse(a.toggle_music())
         self.assertFalse(a.enabled)
 
     def test_init_and_play_with_dummy_driver(self):
@@ -67,9 +68,19 @@ class Playback(unittest.TestCase):
         a.music("minigame")
         a.music("unknown-track")                      # fades out, no crash
         a.stop_music()
-        a.toggle_mute()
+        a.music("title")
+        self.assertTrue(a.toggle_mute())
+        self.assertEqual(a.channel.get_volume(), 0.0)
         a.play("win")
-        a.toggle_mute()
+        self.assertFalse(a.toggle_mute())
+        self.assertEqual(a.channel.get_volume(), 1.0)
+        self.assertFalse(a.toggle_music())            # music off, sfx still allowed
+        self.assertEqual(a.channel.get_volume(), 0.0)
+        a.play("select")
+        a.music("minigame")                           # switching tracks keeps music off
+        self.assertEqual(a.channel.get_volume(), 0.0)
+        self.assertTrue(a.toggle_music())
+        self.assertEqual(a.channel.get_volume(), 1.0)
 
 
 if __name__ == "__main__":

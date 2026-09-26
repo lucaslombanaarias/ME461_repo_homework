@@ -136,7 +136,8 @@ TRACKS = {
 class Audio:
     def __init__(self):
         self.enabled = False
-        self.muted = False
+        self.muted = False          # everything off
+        self.music_on = True        # music only (sound effects keep playing)
         self.sfx = {}
         self.tracks = {}
         self.current_track = None
@@ -208,16 +209,29 @@ class Audio:
             self.channel.fadeout(400)
             return
         self.channel.play(sound, loops=-1, fade_ms=400)
-        self.channel.set_volume(0.0 if self.muted else 1.0)
+        self._apply_volume()
 
     def stop_music(self):
         self.music(None)
 
-    def toggle_mute(self):
-        self.muted = not self.muted
+    def _apply_volume(self):
         if self.enabled:
-            self.channel.set_volume(0.0 if self.muted else 1.0)
+            self.channel.set_volume(1.0 if self.music_on and not self.muted else 0.0)
+
+    def toggle_mute(self):
+        """M: mute everything, instantly (music keeps looping silently)."""
+        self.muted = not self.muted
+        self._apply_volume()
+        if self.enabled and self.muted:
+            for i in range(1, pygame.mixer.get_num_channels()):
+                pygame.mixer.Channel(i).stop()          # cut any sound effect mid-play
         return self.muted
+
+    def toggle_music(self):
+        """N: music off, sound effects stay on."""
+        self.music_on = not self.music_on
+        self._apply_volume()
+        return self.music_on
 
 
 audio = Audio()

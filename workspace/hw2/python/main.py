@@ -4,7 +4,8 @@
     python main.py --fake               # keyboard only (keys 1-4 = buttons)
 
 Keys always work as a backup for the physical buttons.  P or F12 saves a
-screenshot next to this file (for Gradescope).  M mutes.  Esc quits.
+screenshot next to this file (for Gradescope).  M mutes everything, N turns
+just the music off.  Esc quits.
 """
 
 import argparse
@@ -144,6 +145,8 @@ def main(argv=None):
                                  pygame.time.get_ticks() + TOAST_MS)
                     elif down and ev.key == pygame.K_m:
                         toast = ("muted" if audio.toggle_mute() else "sound on", pygame.time.get_ticks() + TOAST_MS)
+                    elif down and ev.key == pygame.K_n:
+                        toast = ("music on" if audio.toggle_music() else "music off", pygame.time.get_ticks() + TOAST_MS)
                     elif down and ev.key == pygame.K_b and isinstance(manager.current, TitleScene):
                         toast = ("look: " + manager.current.toggle_look(), pygame.time.get_ticks() + TOAST_MS)
                 elif ev.type == pygame.WINDOWFOCUSLOST:

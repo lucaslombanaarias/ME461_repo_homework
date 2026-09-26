@@ -52,7 +52,7 @@ class TitleScene(Scene):
             lbl = ui.font(15, mono=True).render(name, True, ui.TEXT)
             screen.blit(lbl, lbl.get_rect(center=(r[0] + r[2] // 2, r[1] + r[3] // 2)))
         ui.draw_hint(screen, "press any button", ui.W // 2, 492, self.t)
-        ui.draw_hint(screen, "board buttons 1-4 (keys 1-4 as backup)  |  B look  |  P screenshot  |  M mute  |  Esc quit",
+        ui.draw_hint(screen, "board buttons 1-4 (keys 1-4 as backup)  |  B look  |  P screenshot  |  M mute  N music  |  Esc quit",
                      ui.W // 2, 540)
 
     def led_frame(self):

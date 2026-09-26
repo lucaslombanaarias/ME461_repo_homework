@@ -39,7 +39,8 @@ python main.py --fake --start sync       # jump to a story node while writing
 | board buttons 1–4 | pick reply 1–4 / Simon rows 1–4 / any button to continue |
 | keys `1`–`4` | same thing, as a backup if the board misbehaves |
 | `P` or `F12` | save `screenshot_N.png` next to `main.py` (for Gradescope) |
-| `M` | mute |
+| `M` | mute everything |
+| `N` | music off/on (sound effects stay) |
 | `B` | on the title screen: switch RED's look (guy / girl) |
 | `Esc` | quit (LEDs are switched off and the port released) |
 
