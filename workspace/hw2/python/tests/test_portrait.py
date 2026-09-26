@@ -64,7 +64,7 @@ class Drawn(unittest.TestCase):
                 self.assertEqual(portrait.anchors()["scale"], 1.2)
                 for face in FACES:
                     portrait.draw_portrait(self.screen, (60, 80, 172, 220), face, 0.0)
-                self.assertEqual(portrait._head.get_size(), portrait.HEAD.size)
+                self.assertIn(portrait.head_rect().size, portrait._heads)
             finally:
                 portrait.PHOTO_PATH, portrait.FACE_PATH = old
                 portrait.reset_cache()

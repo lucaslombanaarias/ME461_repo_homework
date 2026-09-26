@@ -204,21 +204,22 @@
       "choices": [
         {
           "label": "Told you. 115200 and I don't drop bits.",
-          "next": "end_good",
+          "next": "act2",
           "affection": 1
         },
         {
           "label": "Lucky guess, honestly.",
-          "next": "end_lab"
+          "next": "act2_cold"
         },
         {
           "label": "Can I take you home? Like, in my backpack.",
-          "next": "end_good",
+          "next": "act2",
           "affection": 2
         },
         {
           "label": "Is that your ISR or are you blushing?",
-          "next": "end_good"
+          "next": "act2",
+          "affection": 1
         }
       ],
       "heartbeat": true
@@ -234,8 +235,8 @@
           "affection": -1
         },
         {
-          "label": "I'll practice. See you next lab.",
-          "next": "end_lab"
+          "label": "I'll practice. Give me another shot.",
+          "next": "act2_cold"
         },
         {
           "label": "You're worth the retry.",
@@ -248,11 +249,286 @@
         }
       ]
     },
+    "act2": {
+      "mood": "happy",
+      "face": "happy",
+      "heartbeat": true,
+      "text": "Okay. You passed. Most people never get past the LED toggle button, so this is new territory for both of us.\nSince you're here anyway, I have two more things I want to try. Don't get excited, they're tests.",
+      "next": "quiz"
+    },
+    "act2_cold": {
+      "mood": "neutral",
+      "face": "neutral",
+      "text": "Fine. One more chance, and only because the alternative is another semester of 'hello world'.\nTwo more tests. Pay attention this time.",
+      "next": "quiz"
+    },
+    "quiz": {
+      "mood": "question",
+      "face": "question",
+      "text": "Pop quiz, since you claim to listen. What baud rate have we been talking at this whole time?\nNo looking at the top of the Python file. I can tell when you alt-tab.",
+      "choices": [
+        {
+          "label": "9600, like a normal person.",
+          "next": "quiz_wrong",
+          "affection": -1
+        },
+        {
+          "label": "115200.",
+          "next": "quiz_right",
+          "affection": 2
+        },
+        {
+          "label": "Whatever the Arduino uses.",
+          "next": "quiz_arduino",
+          "affection": -2
+        },
+        {
+          "label": "You said it twice already. 115200, 8N1.",
+          "next": "quiz_right",
+          "affection": 1,
+          "requires": "knows_baud"
+        }
+      ]
+    },
+    "quiz_right": {
+      "mood": "heart",
+      "face": "heart",
+      "text": "Correct. 115200 baud, 8N1, no flow control, and I never once dropped a byte. Write that down.\nNext test. This one is about reflexes, and I'm faster than you at everything, so try to keep it close.",
+      "next": "reflex_intro"
+    },
+    "quiz_wrong": {
+      "mood": "angry",
+      "face": "angry",
+      "text": "9600. You think I'd sit here at 9600 like a GPS module from 2009.\nIt's 115200. It has always been 115200. Next test, and this one is on reflexes, so try not to think first.",
+      "next": "reflex_intro"
+    },
+    "quiz_arduino": {
+      "mood": "x",
+      "face": "angry",
+      "text": "The Arduino. Great. The board with one core and a bootloader that takes longer to start than my whole ADC calibration.\nNext test. Reflexes. I'd say good luck, but it's been a long night.",
+      "next": "reflex_intro"
+    },
+    "reflex_intro": {
+      "mood": "neutral",
+      "face": "neutral",
+      "text": "Rules: I light a row on the board at a random moment, and you press its button as fast as you can.\nPress before I light anything and it counts against you. I run at 200 MHz. I will notice.",
+      "choices": [
+        {
+          "label": "Go.",
+          "next": "test2"
+        },
+        {
+          "label": "How fast do I need to be?",
+          "next": "reflex_stakes"
+        },
+        {
+          "label": "My reflexes are fine. I play rhythm games.",
+          "next": "test2",
+          "affection": 1
+        },
+        {
+          "label": "Can we go back to talking?",
+          "next": "test2",
+          "affection": -1
+        }
+      ]
+    },
+    "reflex_stakes": {
+      "mood": "neutral",
+      "face": "neutral",
+      "text": "Under a second, five times, with at most one miss. That's generous. My interrupt latency is about 15 nanoseconds.\nReady when you are. I'll pretend I'm not counting.",
+      "next": "test2"
+    },
+    "test2": {
+      "minigame": "reaction",
+      "rounds": 5,
+      "intro": "Hands on the buttons. Watch the rows, not me. There's nothing to see on me, I'm a board.",
+      "on_win": {
+        "next": "react_win",
+        "affection": 3
+      },
+      "on_lose": {
+        "next": "react_lose",
+        "affection": -2
+      }
+    },
+    "react_win": {
+      "mood": "heart",
+      "face": "heart",
+      "heartbeat": true,
+      "text": "Okay, that was fast. For a human. I'm logging your average and I'm not telling you what it is.\nOne more thing. You've watched me flash lights at you all night. Now hit something back.",
+      "choices": [
+        {
+          "label": "Bring on the last one.",
+          "next": "rally_intro"
+        },
+        {
+          "label": "Was that good? Tell me it was good.",
+          "next": "rally_intro",
+          "affection": 1
+        },
+        {
+          "label": "You're stalling. You like having me here.",
+          "next": "rally_intro",
+          "affection": 2
+        },
+        {
+          "label": "Are we done yet?",
+          "next": "rally_intro",
+          "affection": -1
+        }
+      ]
+    },
+    "react_lose": {
+      "mood": "angry",
+      "face": "angry",
+      "text": "That was slow. I've seen watchdog timeouts with better reaction times.\n...Fine. Everyone's slow at 2 AM. One more thing, and this one you can actually practice.",
+      "choices": [
+        {
+          "label": "Let me try that again.",
+          "next": "test2",
+          "affection": -1
+        },
+        {
+          "label": "Just show me the last one.",
+          "next": "rally_intro"
+        },
+        {
+          "label": "My hands are cold. It's the lab.",
+          "next": "rally_intro",
+          "affection": 1
+        },
+        {
+          "label": "I'm done with tests.",
+          "next": "end_lab"
+        }
+      ]
+    },
+    "rally_intro": {
+      "mood": "happy",
+      "face": "happy",
+      "text": "Rally. I send a ball down the board, you catch it with the bottom row. Buttons 1, 2, 3 pick your column, button 4 serves.\nI return everything. Return eight and I'll believe you can keep up.",
+      "choices": [
+        {
+          "label": "Serve it.",
+          "next": "test3"
+        },
+        {
+          "label": "Eight? That's a lot.",
+          "next": "rally_stakes"
+        },
+        {
+          "label": "Loser buys the other one a coffee.",
+          "next": "test3",
+          "affection": 1
+        },
+        {
+          "label": "You'll go easy on me, right?",
+          "next": "test3"
+        }
+      ]
+    },
+    "rally_stakes": {
+      "mood": "neutral",
+      "face": "neutral",
+      "text": "Eight. Miss three and it's over. I speed up every time you get one back, because that's what I do.\nHands on 1, 2 and 3. Serve with 4.",
+      "next": "test3"
+    },
+    "test3": {
+      "minigame": "pong",
+      "rounds": 8,
+      "intro": "Bottom row is yours. Don't blink, the ball is one LED wide.",
+      "on_win": {
+        "next": "rally_win",
+        "affection": 3
+      },
+      "on_lose": {
+        "next": "rally_lose",
+        "affection": -2
+      }
+    },
+    "rally_win": {
+      "mood": "heart",
+      "face": "heart",
+      "heartbeat": true,
+      "text": "Eight returns. My ISR is doing that thing again where it fires early.\nThat's the whole test. I don't have any more lights to flash at you. That has never happened before.",
+      "choices": [
+        {
+          "label": "So what happens now?",
+          "next": "final",
+          "affection": 1
+        },
+        {
+          "label": "Good game. Same time tomorrow?",
+          "next": "final",
+          "affection": 2
+        },
+        {
+          "label": "Told you I could keep up.",
+          "next": "final"
+        },
+        {
+          "label": "I let you win the first few.",
+          "next": "final",
+          "affection": -1
+        }
+      ]
+    },
+    "rally_lose": {
+      "mood": "sleepy",
+      "face": "sleepy",
+      "text": "Missed three. It's fine, my return has no mercy setting. I've asked.\nThat's the whole test. No more lights. I'm out of tests and it's almost 3.",
+      "choices": [
+        {
+          "label": "One more rally?",
+          "next": "test3",
+          "affection": -1
+        },
+        {
+          "label": "That was fun anyway.",
+          "next": "final",
+          "affection": 1
+        },
+        {
+          "label": "You played dirty and you know it.",
+          "next": "final"
+        },
+        {
+          "label": "I should go.",
+          "next": "end_lab"
+        }
+      ]
+    },
+    "final": {
+      "mood": "neutral",
+      "face": "neutral",
+      "text": "It's almost 3 AM. Your code isn't done, and technically neither is mine.\nBefore you close the laptop: are you coming back, or am I going in the drawer with the other boards?",
+      "choices": [
+        {
+          "label": "I'm coming back. Same port, same baud.",
+          "next": "end_good",
+          "affection": 2
+        },
+        {
+          "label": "I'll see you in lab.",
+          "next": "end_lab"
+        },
+        {
+          "label": "Drawer? You're going in my backpack.",
+          "next": "end_good",
+          "affection": 2
+        },
+        {
+          "label": "(close the laptop without answering)",
+          "next": "end_bad"
+        }
+      ]
+    },
     "end_good": {
       "ending": "good",
       "title": "Committed",
       "text": "You close the laptop. The LEDs stay on and LED 16 keeps time.\nSomewhere in flash, RED is keeping a variable nobody asked for. It's declared volatile so the compiler can't touch it, and it's named after you, badly, because C only allows so many characters.\ngit commit -m \"you\"",
-      "min_affection": 11,
+      "min_affection": 13,
       "else": "end_neutral"
     },
     "end_neutral": {

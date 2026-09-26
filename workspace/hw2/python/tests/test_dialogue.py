@@ -277,16 +277,29 @@ class Flow(unittest.TestCase):
             finish_text(s)
             m.on_button(button)
             s.update(dialogue.METER_FLASH + 0.05)
-            self.assertIsInstance(m.current, EndingScene, button)
-            self.assertNotEqual(m.current.node["ending"], "bad", button)
+            self.assertIs(m.current, s, button)         # act 2 continues, no ending yet
+            self.assertIn(s.node_id, ("act2", "act2_cold"), button)
+        for start, button in (("react_lose", 4), ("rally_lose", 4), ("final", 2)):
+            state = GameState()
+            state.affection = 0
+            m = SceneManager(state)
+            s = DialogueScene(story, restart=lambda: None, start=start)
+            m.push(s)
+            finish_text(s)
+            m.on_button(button)                         # the "see you in lab" style replies
+            self.assertEqual(m.current.node["title"], "Pending", start)
+
+    def test_shipped_story_good_ending_is_reachable(self):
+        story = Story.load()
         state = GameState()
-        state.affection = 0
+        state.affection = 16
         m = SceneManager(state)
-        s = DialogueScene(story, restart=lambda: None, start="lose1")
+        s = DialogueScene(story, restart=lambda: None, start="final")
         m.push(s)
         finish_text(s)
-        m.on_button(2)                                  # "See you next lab"
-        self.assertEqual(m.current.node["title"], "Pending")
+        m.on_button(1)
+        s.update(dialogue.METER_FLASH + 0.05)
+        self.assertEqual(m.current.node["title"], "Committed")
 
     def test_every_scene_draws_without_error(self):
         m, s, st, _ = make()

@@ -24,6 +24,8 @@ from audio import Audio, audio  # noqa: E402
 from engine import SceneManager  # noqa: E402
 from ledmirror import draw_led_mirror  # noqa: E402
 from scenes.dialogue import DialogueScene  # noqa: E402
+from scenes.pong import PongScene  # noqa: E402
+from scenes.reaction import ReactionScene  # noqa: E402
 from scenes.simon import SimonScene  # noqa: E402
 from scenes.title import TitleScene  # noqa: E402
 from serial_link import FakeLink, open_link  # noqa: E402
@@ -35,7 +37,11 @@ MAX_DT = 0.1            # a stalled frame (window drag, screenshot save) counts 
 KEY_TO_BUTTON = {pygame.K_1: 1, pygame.K_2: 2, pygame.K_3: 3, pygame.K_4: 4,
                  pygame.K_KP1: 1, pygame.K_KP2: 2, pygame.K_KP3: 3, pygame.K_KP4: 4}
 SCREENSHOT_KEYS = (pygame.K_F12, pygame.K_p)
-MINIGAMES = {"simon": lambda node, state: SimonScene(node, state)}
+MINIGAMES = {
+    "simon": lambda node, state: SimonScene(node, state),
+    "reaction": lambda node, state: ReactionScene(node, state),
+    "pong": lambda node, state: PongScene(node, state),
+}
 TOAST_MS = 1800
 
 

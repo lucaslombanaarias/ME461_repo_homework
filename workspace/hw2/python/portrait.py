@@ -1,9 +1,11 @@
-"""RED's portrait: the board photo as a head on a drawn body, with an
+"""RED's portrait: the board photo as a head on an anime-style body, with an
 expression drawn over the board.
 
 Two looks, picked on the title screen (key B) or with --look:
-  "guy"   hoodie under an open lab coat, short spiky hair over the board
-  "girl"  blouse, lanyard with an ME 461 badge, long hair behind the board
+  "guy"   data/assets/body_guy.png
+  "girl"  data/assets/body_girl.png
+The sprites are drawings with a blank head; the board covers it.  Without a
+sprite file a simple drawn body (hoodie or blouse under a lab coat) is used.
 
 The photo lives at data/assets/board.png (any size; scaled to fit) and
 data/assets/board_face.json can move the eyes/mouth, as fractions of the
@@ -29,7 +31,10 @@ OUTLINE = (20, 10, 12)
 
 # Character is drawn in this box; the head (board photo) sits at HEAD.
 CW, CH = 240, 320
-HEAD = pygame.Rect(45, 14, 150, 150)
+HEAD = pygame.Rect(45, 14, 150, 150)          # with the drawn fallback body
+HEAD_SPRITE = pygame.Rect(56, 2, 128, 128)    # with a sprite: covers its blank head
+SPRITE_PATHS = {"guy": os.path.join(ASSETS, "body_guy.png"), "girl": os.path.join(ASSETS, "body_girl.png")}
+SPRITE_SIZE, SPRITE_POS = (312, 418), (-36, 0)   # sprite scaled and shifted so the bust fills the box
 BODIES = {
     "guy": {"hair": (42, 28, 22), "shirt": (44, 50, 66), "shirt2": (35, 40, 56)},
     "girl": {"hair": (31, 27, 43), "shirt": (95, 144, 150), "shirt2": (76, 118, 123)},
@@ -39,9 +44,9 @@ COAT, COAT2, LINE, CABLE, CABLE2, BADGE = (236, 229, 218), (217, 208, 195), (26,
 
 body = "guy"
 _photo = None           # original surface, or False once we know there is none
-_head = None            # photo scaled to HEAD size
+_heads = {}             # head size -> photo scaled to it
 _anchors = None
-_scaled = {}
+_sprites = {}           # look -> scaled sprite surface, or False when the file is missing
 
 
 def set_body(name):
@@ -57,21 +62,42 @@ def toggle_body():
 
 
 def reset_cache():
-    global _photo, _head, _anchors, _scaled
-    _photo, _head, _anchors, _scaled = None, None, None, {}
+    global _photo, _heads, _anchors, _sprites
+    _photo, _heads, _anchors, _sprites = None, {}, None, {}
 
 
 def _load_photo():
-    global _photo, _head
+    global _photo
     if _photo is None:
         _photo = False
         if os.path.exists(PHOTO_PATH):
             try:
                 _photo = pygame.image.load(PHOTO_PATH)
-                _head = pygame.transform.smoothscale(_photo, HEAD.size)
             except pygame.error as e:
                 print(f"could not load {PHOTO_PATH}: {e}")
     return _photo
+
+
+def _head_image(size):
+    if size not in _heads:
+        _heads[size] = pygame.transform.smoothscale(_load_photo(), size)
+    return _heads[size]
+
+
+def _sprite(look):
+    if look not in _sprites:
+        _sprites[look] = False
+        path = SPRITE_PATHS.get(look)
+        if path and os.path.exists(path):
+            try:
+                _sprites[look] = pygame.transform.smoothscale(pygame.image.load(path), SPRITE_SIZE)
+            except pygame.error as e:
+                print(f"could not load {path}: {e}")
+    return _sprites[look]
+
+
+def head_rect():
+    return HEAD_SPRITE if _sprite(body) else HEAD
 
 
 def anchors():
@@ -146,32 +172,37 @@ def _body_front(g, B):
     _poly(g, [(44, 246), (49, 246), (49, 262), (44, 262)], (58, 109, 176), LINE, 1)
 
 
-def _drawn_head(g):
+def _drawn_head(g, head):
     """Fallback head when there is no photo: a small PCB."""
-    pygame.draw.rect(g, ui.PCB, HEAD, border_radius=10)
-    for cx in (HEAD.x + 12, HEAD.right - 12):
-        for cy in (HEAD.y + 12, HEAD.bottom - 12):
+    pygame.draw.rect(g, ui.PCB, head, border_radius=10)
+    for cx in (head.x + 12, head.right - 12):
+        for cy in (head.y + 12, head.bottom - 12):
             pygame.draw.circle(g, (32, 24, 26), (cx, cy), 5)
             pygame.draw.circle(g, (200, 170, 120), (cx, cy), 5, 1)
-    for i in range(6):
-        pygame.draw.rect(g, (200, 170, 120), (HEAD.x + 28 + i * 16, HEAD.bottom - 24, 5, 12))
-    g.blit(ui.font(10, mono=True).render("RED 200MHz", True, ui.SILK), (HEAD.x + 16, HEAD.y + 20))
+    for i in range((head.w - 56) // 16):
+        pygame.draw.rect(g, (200, 170, 120), (head.x + 28 + i * 16, head.bottom - 24, 5, 12))
+    g.blit(ui.font(10, mono=True).render("RED 200MHz", True, ui.SILK), (head.x + 16, head.y + 20))
 
 
 def render_character(face="neutral", t=0.0):
     """The whole character on a transparent CW x CH surface."""
     g = pygame.Surface((CW, CH), pygame.SRCALPHA)
-    B = BODIES[body]
-    _body_back(g, B)
-    _body_front(g, B)
-    if _load_photo():
-        g.blit(_head, HEAD)
+    sprite = _sprite(body)
+    if sprite:
+        g.blit(sprite, SPRITE_POS)
     else:
-        _drawn_head(g)
-    pygame.draw.rect(g, LINE, HEAD, 2, border_radius=10)
+        B = BODIES[body]
+        _body_back(g, B)
+        _body_front(g, B)
+    head = head_rect()
+    if _load_photo():
+        g.blit(_head_image(head.size), head)
+    else:
+        _drawn_head(g, head)
+    pygame.draw.rect(g, LINE, head, 2, border_radius=10)
     a = anchors()
-    s = HEAD.w / 240.0 * float(a.get("scale", 1.0))
-    pt = lambda f: (HEAD.x + int(f[0] * HEAD.w), HEAD.y + int(f[1] * HEAD.h))  # noqa: E731
+    s = head.w / 240.0 * float(a.get("scale", 1.0))
+    pt = lambda f: (head.x + int(f[0] * head.w), head.y + int(f[1] * head.h))  # noqa: E731
     draw_features(g, pt(a["eye_l"]), pt(a["eye_r"]), pt(a["mouth"]), s, face, t, outline=True)
     return g
 

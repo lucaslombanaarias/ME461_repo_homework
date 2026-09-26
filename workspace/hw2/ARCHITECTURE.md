@@ -108,7 +108,9 @@ workspace/hw2/python/
 ├── scenes/
 │   ├── title.py
 │   ├── dialogue.py    visual-novel scene driven by story.json (+ MinigameStub)
-│   ├── simon.py       (milestone 4) Simon Says minigame
+│   ├── simon.py       Simon Says (act 1)
+│   ├── reaction.py    reaction test (act 2)
+│   ├── pong.py        one-LED rally (act 2)
 │   └── ending.py
 ├── data/
 │   ├── story.json
@@ -252,6 +254,8 @@ Rules:
 | Title | slow "breathing" meter, LED16 heartbeat |
 | Dialogue | **RED's mood glyph** for the current node (heart, neutral, happy, angry, `?`, `!`, `X`, sleepy). After a choice with an affection delta: 1 s flash of the **affection meter** (0–16, bottom row up, LED16 last), then back to the glyph. Affection ≥ 12 → LED16 heartbeat. If the next node would leave the dialogue (ending/minigame) the transition waits for the flash. |
 | Simon Says | button k ↔ **row k−1** (3 LEDs each, rows 0–3). Row 4 + LED16 = 4 progress pips. Round clear: meter sweep; failure: blinking `X`. |
+| Reaction test | dark, then a random row lights; hit pips on row 4 + LED16; blinking `X` on a miss |
+| Rally | ball = one LED walking down the grid with sideways drift; paddle = one LED in row 4 chosen by buttons 1–3; LED16 blinks on a return |
 | Ending | good: heart + LED16 heartbeat; neutral: blinking `?`; bad: LEDs go out one by one over 4 s |
 
 ### 3.9 Simon Says (`scenes/simon.py`)
@@ -348,7 +352,7 @@ what the LEDs do (`"heartbeat": true` on `win1`/`sync`).
 ## 5. Decisions
 
 - ✅ pygame for UI + audio
-- ✅ Simon Says is the (only planned) minigame; engine leaves room for more
+- ✅ Three minigames: Simon Says, reaction test, rally (one-LED pong)
 - ✅ Character: the RedBoard itself ("RED"); one date, ~12–15 nodes, 3 endings
 - ✅ Losing a minigame branches to a colder path, never a dead end
 - ✅ LEDs treated as a 3×5 grid + LED16

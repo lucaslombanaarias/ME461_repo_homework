@@ -60,13 +60,21 @@ opened but is silent (wrong port, or press RESET on the board).
 - Endings: heart + heartbeat (good), blinking `?` (neutral), LEDs going out one
   by one (bad).
 
-### Simon Says
+### The three minigames
 
-RED lights a row, then a longer pattern each round; press the matching button
-numbers back. Each round starts with a short dark pause, then the pattern.
-3 seconds of silence (a countdown is shown) or a wrong button ends the round.
-Win 5 rounds → +4 sync, lose → −2 and a colder branch. Affection decides the
-ending: ≥ 11 *Committed*, ≥ 4 *Pending*, otherwise *Watchdog Timeout*.
+- **Simon Says** (act 1): RED lights a row, then a longer pattern each round;
+  press the matching buttons back. 3 seconds of silence or a wrong button ends
+  the round. Win 5 rounds.
+- **Reaction test** (act 2): the board goes dark, then a random row lights;
+  press its button as fast as you can. Pressing early, the wrong row, or
+  slower than 1.2 s is a miss. 5 rounds, at most one miss.
+- **Rally** (act 2): one-LED pong. The ball drops from RED's row to yours,
+  drifting sideways; buttons 1/2/3 put your paddle in the left/middle/right
+  column of the bottom row, 4 serves. Return 8 balls before missing 3.
+
+Winning gives +4 / +3 / +3 sync, losing −2 and a colder branch. Affection
+decides the ending: ≥ 13 *Committed*, ≥ 4 *Pending*, otherwise *Watchdog
+Timeout*. The story is 33 nodes over two acts with three endings.
 
 ### Sound
 
@@ -77,10 +85,11 @@ replace a sound, drop `data/assets/sfx/<name>.wav` or
 
 ### RED's character
 
-The board photo (`data/assets/board.png`) is the head, drawn on a body in a
-lab coat. Two looks: **guy** (hoodie, short hair) and **girl** (blouse, ME 461
-badge, long hair). Pick one on the title screen with `B`, or start with
-`--look guy` / `--look girl`. The expression is drawn over the board; if the
+The board photo (`data/assets/board.png`) is the head on an anime-style
+body sprite (`data/assets/body_guy.png`, `body_girl.png`; the sprite's own
+head is blank and the board covers it). Pick a look on the title screen with
+`B`, or start with `--look guy` / `--look girl`. Without a sprite file a
+simple drawn body is used. The expression is drawn over the board; if the
 eyes/mouth land in the wrong place on a new photo, adjust
 `data/assets/board_face.json`:
 
@@ -122,7 +131,7 @@ python/
   ledmirror.py     draws the grid in pygame
   buttons.py       button levels -> press events, BUTTON_BITS mapping
   serial_link.py   COM port (background reader thread) + FakeLink
-  scenes/          title.py, dialogue.py (+ MinigameStub), simon.py, ending.py
+  scenes/          title.py, dialogue.py (+ MinigameStub), simon.py, reaction.py, pong.py, ending.py
   data/            story.json (+ optional assets/)
   tools/           board_test.py, playthrough.py (headless smoke test)
   tests/           SDL_VIDEODRIVER=dummy python -m unittest discover -s tests

@@ -23,6 +23,7 @@ import pygame  # noqa: E402
 
 import main  # noqa: E402
 from scenes import simon  # noqa: E402
+from scenes.dialogue import MinigameStub  # noqa: E402
 from scenes.simon import SimonScene  # noqa: E402
 
 SEED = 7
@@ -73,10 +74,20 @@ def driver():
         key(pygame.K_1); key(pygame.K_2)         # skip, "Gorgeous" -> sync (+2)
         key(pygame.K_1); key(pygame.K_1)         # skip, "Bring it" -> Simon intro
         time.sleep(0.3); key(pygame.K_F12)      # 5 Simon intro
-        play_simon()                             # 6 screenshot during round 2; win (+3)
+        play_simon()                             # 6 screenshot during round 2; win (+4)
         time.sleep(1.4); key(pygame.K_F12)      # 7 win1
-        key(pygame.K_1); key(pygame.K_3)         # skip, backpack (+2) -> good ending after the flash
-        time.sleep(2.2); key(pygame.K_F12)      # 8 ending
+        key(pygame.K_1); key(pygame.K_3)         # skip, backpack (+2) -> act2 after the flash
+        time.sleep(1.2); key(pygame.K_1); key(pygame.K_1)   # act2 (continue) -> quiz
+        key(pygame.K_1); key(pygame.K_2)         # skip, 115200 (+2) -> quiz_right
+        time.sleep(1.2); key(pygame.K_1); key(pygame.K_1)   # -> reflex_intro
+        key(pygame.K_1); key(pygame.K_1)         # "Go." -> reaction test (stubbed: 1 = win)
+        time.sleep(0.5); key(pygame.K_1)
+        time.sleep(1.2); key(pygame.K_1); key(pygame.K_F12); key(pygame.K_3)   # 8 react_win, "stalling" (+2) -> rally_intro
+        time.sleep(1.2); key(pygame.K_1); key(pygame.K_1)   # "Serve it." -> rally (stubbed: 1 = win)
+        time.sleep(0.5); key(pygame.K_1)
+        time.sleep(1.2); key(pygame.K_1); key(pygame.K_2)   # rally_win, "same time tomorrow" (+2) -> final
+        time.sleep(1.2); key(pygame.K_1); key(pygame.K_1)   # final: "coming back" (+2) -> good ending
+        time.sleep(2.2); key(pygame.K_F12)      # 9 ending
         key(pygame.K_1)                          # restart -> title
         time.sleep(0.5)
     except Exception as e:                       # noqa: BLE001
@@ -87,6 +98,7 @@ def driver():
 
 if __name__ == "__main__":
     main.MINIGAMES["simon"] = lambda node, state: SimonScene(node, state, rng=random.Random(SEED))
+    main.MINIGAMES["reaction"] = main.MINIGAMES["pong"] = MinigameStub   # timing-based; unit tests cover them
     threading.Thread(target=driver, daemon=True).start()
     main.main(["--fake"])
     if failed:
