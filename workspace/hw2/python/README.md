@@ -40,6 +40,7 @@ python main.py --fake --start sync       # jump to a story node while writing
 | keys `1`–`4` | same thing, as a backup if the board misbehaves |
 | `P` or `F12` | save `screenshot_N.png` next to `main.py` (for Gradescope) |
 | `M` | mute |
+| `B` | on the title screen: switch RED's look (guy / girl) |
 | `Esc` | quit (LEDs are switched off and the port released) |
 
 While RED is typing, any button skips to the full line. Then buttons 1–4 pick
@@ -73,17 +74,21 @@ laptop; the board's buzzer is not reachable through the HW2 firmware. To
 replace a sound, drop `data/assets/sfx/<name>.wav` or
 `data/assets/music/<track>.ogg` (names in `audio.py`).
 
-### Use a photo of your board as RED's face
+### RED's character
 
-Save a straight-on photo as `data/assets/board.png`. It is scaled to fit and
-the expressions are drawn on top. If the eyes/mouth land in the wrong place,
-add `data/assets/board_face.json`:
+The board photo (`data/assets/board.png`) is the head, drawn on a body in a
+lab coat. Two looks: **guy** (hoodie, short hair) and **girl** (blouse, ME 461
+badge, long hair). Pick one on the title screen with `B`, or start with
+`--look guy` / `--look girl`. The expression is drawn over the board; if the
+eyes/mouth land in the wrong place on a new photo, adjust
+`data/assets/board_face.json`:
 
 ```json
-{"eye_l": [0.36, 0.42], "eye_r": [0.64, 0.42], "mouth": [0.50, 0.62], "scale": 1.0}
+{"eye_l": [0.40, 0.44], "eye_r": [0.60, 0.44], "mouth": [0.50, 0.66], "scale": 0.85}
 ```
 
-(fractions of the image width/height). Without a photo a drawn PCB is used.
+(fractions of the head width/height). Without a photo a drawn PCB is used as
+the head.
 
 ## Writing story
 

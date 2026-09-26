@@ -1,11 +1,14 @@
-"""RED's portrait: a photo of the real board with an expression drawn on top,
-or a drawn PCB when no photo is present.
+"""RED's portrait: the board photo as a head on a drawn body, with an
+expression drawn over the board.
 
-Drop a photo at data/assets/board.png (any size; it is scaled to fit) and
-optionally data/assets/board_face.json to say where the face goes, as
-fractions of the image:
+Two looks, picked on the title screen (key B) or with --look:
+  "guy"   hoodie under an open lab coat, short spiky hair over the board
+  "girl"  blouse, lanyard with an ME 461 badge, long hair behind the board
 
-    {"eye_l": [0.36, 0.42], "eye_r": [0.64, 0.42], "mouth": [0.50, 0.62], "scale": 1.0}
+The photo lives at data/assets/board.png (any size; scaled to fit) and
+data/assets/board_face.json can move the eyes/mouth, as fractions of the
+head:  {"eye_l": [x, y], "eye_r": [x, y], "mouth": [x, y], "scale": 1.0}
+Without a photo a drawn PCB is used as the head.
 
 Faces: neutral, happy, heart, angry, surprised, sleepy, question.
 """
@@ -21,26 +24,51 @@ import ui
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "assets")
 PHOTO_PATH = os.path.join(ASSETS, "board.png")
 FACE_PATH = os.path.join(ASSETS, "board_face.json")
-DEFAULT_ANCHORS = {"eye_l": [0.36, 0.42], "eye_r": [0.64, 0.42], "mouth": [0.50, 0.62], "scale": 1.0}
+DEFAULT_ANCHORS = {"eye_l": [0.40, 0.44], "eye_r": [0.60, 0.44], "mouth": [0.50, 0.66], "scale": 0.85}
 OUTLINE = (20, 10, 12)
 
+# Character is drawn in this box; the head (board photo) sits at HEAD.
+CW, CH = 240, 320
+HEAD = pygame.Rect(45, 14, 150, 150)
+BODIES = {
+    "guy": {"hair": (42, 28, 22), "shirt": (44, 50, 66), "shirt2": (35, 40, 56)},
+    "girl": {"hair": (31, 27, 43), "shirt": (95, 144, 150), "shirt2": (76, 118, 123)},
+}
+LOOKS = list(BODIES)
+COAT, COAT2, LINE, CABLE, CABLE2, BADGE = (236, 229, 218), (217, 208, 195), (26, 15, 18), (141, 147, 159), (92, 97, 107), (243, 239, 232)
+
+body = "guy"
 _photo = None           # original surface, or False once we know there is none
-_scaled = {}            # (w, h) -> scaled photo
+_head = None            # photo scaled to HEAD size
 _anchors = None
+_scaled = {}
+
+
+def set_body(name):
+    global body
+    if name not in BODIES:
+        raise ValueError(f"unknown look {name!r}; options: {LOOKS}")
+    body = name
+
+
+def toggle_body():
+    set_body(LOOKS[(LOOKS.index(body) + 1) % len(LOOKS)])
+    return body
 
 
 def reset_cache():
-    global _photo, _scaled, _anchors
-    _photo, _scaled, _anchors = None, {}, None
+    global _photo, _head, _anchors, _scaled
+    _photo, _head, _anchors, _scaled = None, None, None, {}
 
 
 def _load_photo():
-    global _photo
+    global _photo, _head
     if _photo is None:
         _photo = False
         if os.path.exists(PHOTO_PATH):
             try:
-                _photo = pygame.image.load(PHOTO_PATH).convert_alpha()
+                _photo = pygame.image.load(PHOTO_PATH)
+                _head = pygame.transform.smoothscale(_photo, HEAD.size)
             except pygame.error as e:
                 print(f"could not load {PHOTO_PATH}: {e}")
     return _photo
@@ -59,46 +87,105 @@ def anchors():
     return _anchors
 
 
-def _fit(photo, rect):
-    key = rect.size
-    if key not in _scaled:
-        pw, ph = photo.get_size()
-        k = min(rect.w / pw, rect.h / ph)
-        _scaled[key] = pygame.transform.smoothscale(photo, (max(1, int(pw * k)), max(1, int(ph * k))))
-    return _scaled[key]
+# -- drawing ----------------------------------------------------------------
+
+def _poly(surface, pts, fill, line=LINE, width=2):
+    if fill:
+        pygame.draw.polygon(surface, fill, pts)
+    if line:
+        pygame.draw.polygon(surface, line, pts, width)
+
+
+def _body_back(g, B):
+    hx, hy, hw = HEAD.x, HEAD.y, HEAD.w
+    if body == "guy":
+        # short spiky hair over the top edge of the board, hood behind the shoulders
+        _poly(g, [(hx + 6, hy + 40), (hx + 10, hy + 6), (hx + 26, hy - 14), (hx + 40, hy + 4), (hx + 58, hy - 20), (hx + 74, hy + 2),
+                  (hx + 92, hy - 18), (hx + 108, hy + 4), (hx + 126, hy - 12), (hx + 140, hy + 8), (hx + hw - 6, hy + 40)], B["hair"])
+        hood = pygame.Rect(46, 166, 148, 60)
+        pygame.draw.ellipse(g, B["shirt2"], hood)
+        pygame.draw.ellipse(g, LINE, hood, 2)
+    else:
+        # long hair behind the board, down to the shoulders
+        _poly(g, [(hx - 4, hy + 60), (hx + 2, hy + 14), (hx + 22, hy - 12), (hx + 52, hy - 22), (hx + 75, hy - 26), (hx + 98, hy - 22),
+                  (hx + 128, hy - 12), (hx + 148, hy + 14), (hx + hw + 4, hy + 60), (hx + hw + 14, hy + 130), (hx + hw + 22, hy + 200),
+                  (hx + hw + 4, hy + 214), (hx + hw - 16, hy + 170), (hx + hw - 20, hy + 120), (hx + 20, hy + 120), (hx + 16, hy + 170),
+                  (hx - 4, hy + 214), (hx - 22, hy + 200), (hx - 14, hy + 130)], B["hair"])
+        cx, cy, a = hx + 132, hy + 46, -0.5
+        c, s = math.cos(a), math.sin(a)
+        clip = [(cx + x * c - y * s, cy + x * s + y * c) for x, y in ((-14, -4), (14, -4), (14, 4), (-14, 4))]
+        _poly(g, clip, (255, 86, 72), LINE, 1)
+
+
+def _body_front(g, B):
+    # neck: a ribbon cable
+    _poly(g, [(106, 158), (134, 158), (136, 186), (104, 186)], CABLE)
+    for i in range(5):
+        pygame.draw.line(g, CABLE2, (110 + i * 5, 160), (110 + i * 5, 184), 1)
+    # shirt / hoodie / blouse under the coat
+    _poly(g, [(62, 200), (104, 182), (120, 196), (136, 182), (178, 200), (188, 320), (52, 320)], B["shirt"])
+    if body == "guy":
+        for x, dx in ((112, -4), (128, 4)):
+            pygame.draw.line(g, (201, 204, 212), (x, 196), (x + dx, 250), 2)      # drawstrings
+    else:
+        _poly(g, [(104, 182), (120, 198), (136, 182), (142, 194), (120, 214), (98, 194)], BADGE, LINE, 1)   # collar
+        pygame.draw.line(g, (43, 43, 51), (96, 198), (112, 262), 2)             # lanyard
+        pygame.draw.line(g, (43, 43, 51), (144, 198), (128, 262), 2)
+        _poly(g, [(106, 258), (134, 258), (134, 296), (106, 296)], BADGE, LINE, 1)
+        _poly(g, [(106, 258), (134, 258), (134, 268), (106, 268)], (255, 86, 72), None)
+        f = ui.font(9, mono=True)
+        for i, txt in enumerate(("ME 461", "LAB")):
+            img = f.render(txt, True, (43, 43, 51))
+            g.blit(img, img.get_rect(center=(120, 277 + i * 10)))
+    # open lab coat: two halves with lapels, a pocket and a pen
+    _poly(g, [(62, 200), (98, 186), (92, 320), (22, 320), (30, 236)], COAT)
+    _poly(g, [(178, 200), (142, 186), (148, 320), (218, 320), (210, 236)], COAT)
+    _poly(g, [(98, 186), (110, 214), (92, 250), (86, 214)], COAT2, LINE, 1)
+    _poly(g, [(142, 186), (130, 214), (148, 250), (154, 214)], COAT2, LINE, 1)
+    _poly(g, [(40, 256), (66, 256), (66, 286), (40, 286)], None, LINE, 1)
+    _poly(g, [(44, 246), (49, 246), (49, 262), (44, 262)], (58, 109, 176), LINE, 1)
+
+
+def _drawn_head(g):
+    """Fallback head when there is no photo: a small PCB."""
+    pygame.draw.rect(g, ui.PCB, HEAD, border_radius=10)
+    for cx in (HEAD.x + 12, HEAD.right - 12):
+        for cy in (HEAD.y + 12, HEAD.bottom - 12):
+            pygame.draw.circle(g, (32, 24, 26), (cx, cy), 5)
+            pygame.draw.circle(g, (200, 170, 120), (cx, cy), 5, 1)
+    for i in range(6):
+        pygame.draw.rect(g, (200, 170, 120), (HEAD.x + 28 + i * 16, HEAD.bottom - 24, 5, 12))
+    g.blit(ui.font(10, mono=True).render("RED 200MHz", True, ui.SILK), (HEAD.x + 16, HEAD.y + 20))
+
+
+def render_character(face="neutral", t=0.0):
+    """The whole character on a transparent CW x CH surface."""
+    g = pygame.Surface((CW, CH), pygame.SRCALPHA)
+    B = BODIES[body]
+    _body_back(g, B)
+    _body_front(g, B)
+    if _load_photo():
+        g.blit(_head, HEAD)
+    else:
+        _drawn_head(g)
+    pygame.draw.rect(g, LINE, HEAD, 2, border_radius=10)
+    a = anchors()
+    s = HEAD.w / 240.0 * float(a.get("scale", 1.0))
+    pt = lambda f: (HEAD.x + int(f[0] * HEAD.w), HEAD.y + int(f[1] * HEAD.h))  # noqa: E731
+    draw_features(g, pt(a["eye_l"]), pt(a["eye_r"]), pt(a["mouth"]), s, face, t, outline=True)
+    return g
 
 
 def draw_portrait(surface, rect, face="neutral", t=0.0):
+    """Draw the character fitted inside rect (aspect kept, centred)."""
     rect = pygame.Rect(rect)
-    photo = _load_photo()
-    if photo:
-        img = _fit(photo, rect)
-        pos = img.get_rect(center=rect.center)
-        ui.draw_panel(surface, rect, ui.PANEL, ui.PCB_EDGE, 16)
-        surface.blit(img, pos)
-        a = anchors()
-        ex_l = (pos.x + int(a["eye_l"][0] * pos.w), pos.y + int(a["eye_l"][1] * pos.h))
-        ex_r = (pos.x + int(a["eye_r"][0] * pos.w), pos.y + int(a["eye_r"][1] * pos.h))
-        mouth = (pos.x + int(a["mouth"][0] * pos.w), pos.y + int(a["mouth"][1] * pos.h))
-        s = pos.w / 240.0 * float(a.get("scale", 1.0))
-        draw_features(surface, ex_l, ex_r, mouth, s, face, t, outline=True)
-        return
-
-    ui.draw_panel(surface, rect, ui.PCB, ui.PCB_EDGE, 16)
-    # Mounting holes, pin header and silkscreen so it reads as a PCB
-    for cx in (rect.x + 16, rect.right - 16):
-        for cy in (rect.y + 16, rect.bottom - 16):
-            pygame.draw.circle(surface, (32, 24, 26), (cx, cy), 6)
-            pygame.draw.circle(surface, (200, 170, 120), (cx, cy), 6, 1)
-    pins_y = rect.bottom - 34
-    for i in range((rect.w - 64) // 16):
-        pygame.draw.rect(surface, (200, 170, 120), (rect.x + 32 + i * 16, pins_y, 6, 16))
-    if rect.w >= 200:
-        surface.blit(ui.font(12, mono=True).render("RED  200MHz  C28x", True, ui.SILK), (rect.x + 24, rect.y + 32))
-    s = rect.w / 240.0
-    cx, cy = rect.centerx, rect.centery - int(10 * s)
-    eye_dx = int(42 * s)
-    draw_features(surface, (cx - eye_dx, cy), (cx + eye_dx, cy), (cx, cy + int(44 * s)), s, face, t)
+    ui.draw_panel(surface, rect, ui.PANEL, ui.PCB_EDGE, 16)
+    k = min((rect.w - 8) / CW, (rect.h - 8) / CH)
+    size = (max(1, int(CW * k)), max(1, int(CH * k)))
+    img = render_character(face, t)
+    if size != (CW, CH):
+        img = pygame.transform.smoothscale(img, size)
+    surface.blit(img, img.get_rect(center=rect.center))
 
 
 def draw_features(surface, eye_l, eye_r, mouth, s, face, t, outline=False):

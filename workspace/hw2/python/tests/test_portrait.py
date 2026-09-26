@@ -24,14 +24,31 @@ class Drawn(unittest.TestCase):
 
     def setUp(self):
         portrait.reset_cache()
+        portrait.set_body("guy")
 
-    def test_every_face_at_every_size(self):
-        for face in FACES:
-            for rect in ((0, 0, 240, 240), (0, 0, 140, 140), (0, 0, 120, 120), (0, 0, 60, 60)):
-                for t in (0.0, 3.9):                     # open and blinking
-                    portrait.draw_portrait(self.screen, rect, face, t)
+    def test_every_look_face_and_size(self):
+        for look in portrait.LOOKS:
+            portrait.set_body(look)
+            for face in FACES:
+                for rect in ((0, 0, 172, 220), (0, 0, 164, 214), (0, 0, 120, 120), (0, 0, 60, 60)):
+                    for t in (0.0, 3.9):                     # open and blinking
+                        portrait.draw_portrait(self.screen, rect, face, t)
 
-    def test_photo_overlay(self):
+    def test_toggle_cycles_looks(self):
+        self.assertEqual(portrait.body, "guy")
+        self.assertEqual(portrait.toggle_body(), "girl")
+        self.assertEqual(portrait.toggle_body(), "guy")
+        with self.assertRaises(ValueError):
+            portrait.set_body("robot")
+
+    def test_looks_render_differently(self):
+        portrait.set_body("guy")
+        a = pygame.image.tobytes(portrait.render_character("neutral", 0.0), "RGBA")
+        portrait.set_body("girl")
+        b = pygame.image.tobytes(portrait.render_character("neutral", 0.0), "RGBA")
+        self.assertNotEqual(a, b)
+
+    def test_photo_head_and_anchor_file(self):
         with tempfile.TemporaryDirectory() as d:
             photo = os.path.join(d, "board.png")
             surf = pygame.Surface((400, 300))
@@ -46,14 +63,22 @@ class Drawn(unittest.TestCase):
                 portrait.reset_cache()
                 self.assertEqual(portrait.anchors()["scale"], 1.2)
                 for face in FACES:
-                    portrait.draw_portrait(self.screen, (60, 80, 240, 240), face, 0.0)
-                    portrait.draw_portrait(self.screen, (60, 80, 120, 120), face, 0.0)
-                self.assertIn((240, 240), portrait._scaled)
-                scaled = portrait._scaled[(240, 240)]
-                self.assertEqual(scaled.get_size(), (240, 180))   # aspect kept, fits width
+                    portrait.draw_portrait(self.screen, (60, 80, 172, 220), face, 0.0)
+                self.assertEqual(portrait._head.get_size(), portrait.HEAD.size)
             finally:
                 portrait.PHOTO_PATH, portrait.FACE_PATH = old
                 portrait.reset_cache()
+
+    def test_no_photo_uses_drawn_head(self):
+        old = portrait.PHOTO_PATH
+        portrait.PHOTO_PATH = os.path.join(tempfile.gettempdir(), "does-not-exist.png")
+        try:
+            portrait.reset_cache()
+            portrait.draw_portrait(self.screen, (60, 80, 172, 220), "happy", 0.0)
+            self.assertFalse(portrait._load_photo())
+        finally:
+            portrait.PHOTO_PATH = old
+            portrait.reset_cache()
 
     def test_bad_anchor_file_is_ignored(self):
         with tempfile.TemporaryDirectory() as d:

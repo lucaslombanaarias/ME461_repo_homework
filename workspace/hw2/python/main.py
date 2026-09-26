@@ -17,6 +17,7 @@ sys.path.insert(0, HERE)
 import pygame  # noqa: E402
 
 import buttons  # noqa: E402
+import portrait  # noqa: E402
 import ui  # noqa: E402
 from audio import Audio, audio  # noqa: E402
 from engine import SceneManager  # noqa: E402
@@ -43,6 +44,7 @@ def parse_args(argv=None):
     ap.add_argument("--fake", action="store_true", help="run without the board")
     ap.add_argument("--story", default=None, help="path to a story .json")
     ap.add_argument("--start", default=None, help="node id to start at (skips the title)")
+    ap.add_argument("--look", default=None, choices=portrait.LOOKS, help="RED's look (also key B on the title)")
     return ap.parse_args(argv)
 
 
@@ -91,6 +93,8 @@ def save_screenshot(screen):
 def main(argv=None):
     args = parse_args(argv)
     story = load_story(args)
+    if args.look:
+        portrait.set_body(args.look)
     link, status = connect(args)
     print(status)
 
@@ -140,6 +144,8 @@ def main(argv=None):
                                  pygame.time.get_ticks() + TOAST_MS)
                     elif down and ev.key == pygame.K_m:
                         toast = ("muted" if audio.toggle_mute() else "sound on", pygame.time.get_ticks() + TOAST_MS)
+                    elif down and ev.key == pygame.K_b and isinstance(manager.current, TitleScene):
+                        toast = ("look: " + manager.current.toggle_look(), pygame.time.get_ticks() + TOAST_MS)
                 elif ev.type == pygame.WINDOWFOCUSLOST:
                     keys_held = [False] * 4   # never leave a key "held" after alt-tab
 
