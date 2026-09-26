@@ -89,6 +89,14 @@ def meter(n):
     return word
 
 
+def heartbeat(t, period=1.0):
+    """LED16 as a lub-dub heartbeat: on for two short pulses each period."""
+    phase = t % period
+    if phase < 0.12 or 0.24 < phase < 0.36:
+        return LED16
+    return 0
+
+
 def to_grid(word):
     """Split a word into (rows, led16) for drawing.
 

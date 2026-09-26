@@ -1,0 +1,126 @@
+{
+  "meta": {
+    "title": "Baud to Love",
+    "character": "RED, your RedBoard. Dry, sarcastic, secretly thrilled someone is talking to it."
+  },
+  "start": "boot",
+  "nodes": {
+    "boot": {
+      "mood": "neutral",
+      "text": "...You're still here? It's 2 AM. Your HW2 isn't going to write itself.\nOh. Wait. That's what I'm for.",
+      "choices": [
+        {"label": "Do you... talk?", "next": "talk", "affection": 1},
+        {"label": "Just send me the button bits.", "next": "cold", "affection": -1},
+        {"label": "You're kind of cute for a PCB.", "next": "flirt", "affection": 2, "sets": ["flirted"]},
+        {"label": "(unplug the USB cable)", "next": "end_unplug"}
+      ]
+    },
+    "talk": {
+      "mood": "question",
+      "text": "I have four SCI ports and nobody has ever used them for anything but printf. So yes. I talk.\nI've just been waiting for someone worth the baud.",
+      "choices": [
+        {"label": "I'm listening. 115200, right?", "next": "sync", "affection": 2, "sets": ["knows_baud"]},
+        {"label": "Can you do my homework?", "next": "cold", "affection": -1},
+        {"label": "What's it like, being a microcontroller?", "next": "life", "affection": 1},
+        {"label": "Cool. Anyway...", "next": "sync"}
+      ]
+    },
+    "flirt": {
+      "mood": "surprised",
+      "text": "...Cute. I have a 200 MHz dual-core C28x and a floating-point unit, and you went with cute.\n\n...Say it again.",
+      "choices": [
+        {"label": "Cute.", "next": "sync", "affection": 1},
+        {"label": "Gorgeous, actually. Look at that silkscreen.", "next": "sync", "affection": 2},
+        {"label": "I was talking to the ESP32.", "next": "jealous", "affection": -2},
+        {"label": "(say nothing, blink LED 16)", "next": "sync", "affection": 1}
+      ]
+    },
+    "cold": {
+      "mood": "angry",
+      "text": "Fine. 0x0. That's your button state.\nThat's also how I feel about this conversation.",
+      "choices": [
+        {"label": "Sorry. Long night.", "next": "talk", "affection": 1},
+        {"label": "Are you... pouting? In hex?", "next": "flirt", "affection": 1},
+        {"label": "Whatever, I'll use the Arduino.", "next": "end_unplug"},
+        {"label": "Let's start over.", "next": "boot"}
+      ]
+    },
+    "life": {
+      "mood": "sleepy",
+      "text": "Someone flashes me, I blink an LED, they leave. Every semester.\nThen you show up at 2 AM and start talking to me.\n\nDon't make it weird.",
+      "next": "sync"
+    },
+    "jealous": {
+      "mood": "angry",
+      "text": "The ESP32. The Wi-Fi one. With the one core that keeps tripping its own watchdog.\n\nOkay. Okay. I see how it is.",
+      "choices": [
+        {"label": "Kidding. You're the only board for me.", "next": "sync", "affection": 2},
+        {"label": "It does have Bluetooth...", "next": "cold", "affection": -2},
+        {"label": "Jealous looks good on you.", "next": "sync", "affection": 1, "requires": "flirted"},
+        {"label": "Let me make it up to you.", "next": "test1"}
+      ]
+    },
+    "sync": {
+      "mood": "happy",
+      "text": "Okay. Here's the thing. I only trust people who can keep up with my clock.\n\nWatch my LEDs. Repeat the pattern back with the buttons. If you can't follow four bits, how are you going to follow my heart?",
+      "choices": [
+        {"label": "Bring it.", "next": "test1"},
+        {"label": "What if I lose?", "next": "stakes"},
+        {"label": "Easy. I already know your baud rate.", "next": "test1", "affection": 1, "requires": "knows_baud"},
+        {"label": "Can we just talk instead?", "next": "test1", "affection": -1}
+      ]
+    },
+    "stakes": {
+      "mood": "neutral",
+      "text": "Then you go back to toggling LEDs from a tkinter window like everyone else.\n\n...Press a button.",
+      "next": "test1"
+    },
+    "test1": {
+      "minigame": "simon",
+      "rounds": 5,
+      "intro": "Eyes on the LEDs. I'll go slow. The first time.",
+      "on_win": {"next": "win1", "affection": 3},
+      "on_lose": {"next": "lose1", "affection": -2}
+    },
+    "win1": {
+      "mood": "heart",
+      "text": "...Five rounds. Nobody does five rounds.\nMy timer ISR is doing something right now. Ignore that.",
+      "choices": [
+        {"label": "Told you. 115200 and I don't drop bits.", "next": "end_good", "affection": 1},
+        {"label": "Lucky guess.", "next": "end_neutral"},
+        {"label": "Can I take you home? Like, in my backpack.", "next": "end_good", "affection": 2},
+        {"label": "So... same time tomorrow?", "next": "end_good"}
+      ]
+    },
+    "lose1": {
+      "mood": "angry",
+      "text": "You missed a bit. Rookie.\n\n...It's fine. I've been dropped on the floor by better people than you.",
+      "choices": [
+        {"label": "One more try?", "next": "test1", "affection": -1},
+        {"label": "I'll practice.", "next": "end_neutral"},
+        {"label": "You're worth the retry.", "next": "test1", "affection": 1},
+        {"label": "I give up.", "next": "end_bad"}
+      ]
+    },
+    "end_good": {
+      "ending": "good",
+      "title": "Committed",
+      "text": "You close the laptop. The LEDs stay on.\nSomewhere in flash memory, a board saves a variable it was never asked to save.\n\ngit commit -m \"you\""
+    },
+    "end_neutral": {
+      "ending": "neutral",
+      "title": "Pending",
+      "text": "You'll be back. There's a lab next week and RED knows it.\n\nThe LEDs blink once, just to check you're still there."
+    },
+    "end_bad": {
+      "ending": "bad",
+      "title": "Watchdog Timeout",
+      "text": "RED goes quiet. One by one the LEDs go out.\nThe serial port is still open. Nothing comes through it."
+    },
+    "end_unplug": {
+      "ending": "bad",
+      "title": "Connection Lost",
+      "text": "You pull the cable.\n\nSerial Connection Error: could not open COM8.\n\nIt was never about the COM port."
+    }
+  }
+}

@@ -95,21 +95,26 @@ pitch so the TA isn't expecting the buzzer.
 
 ```
 workspace/hw2/python/
-├── main.py            entry: parse args (--port COM8 | --fake), window, main loop
+├── main.py            entry: parse args (--port COM8 | --fake | --start node), window, main loop
 ├── serial_link.py     pyserial in a background thread; the only place that touches the port
 ├── buttons.py         50 ms level samples → clean "pressed" edge events
-├── leds.py            grid constants, glyphs, meter/animation builders → 16-bit word
+├── leds.py            grid constants, glyphs, meter, heartbeat → 16-bit word
+├── ledmirror.py       draws the LED grid in the window
 ├── engine.py          Scene base class + SceneManager (a stack)
-├── state.py           GameState: affection, flags, last minigame result
-├── audio.py           music + SFX, tones synthesized at startup (no asset files needed)
+├── state.py           GameState: affection, flags, last minigame result, history
+├── story.py           story.json loader + validator (python story.py = lint the story)
+├── ui.py              fonts, panels, choice cards, sync meter, RED's portrait
+├── audio.py           (milestone 3) music + SFX, tones synthesized at startup
 ├── scenes/
 │   ├── title.py
-│   ├── dialogue.py    visual-novel scene driven by story.json
-│   ├── simon.py       Simon Says minigame
+│   ├── dialogue.py    visual-novel scene driven by story.json (+ MinigameStub)
+│   ├── simon.py       (milestone 4) Simon Says minigame
 │   └── ending.py
 ├── data/
 │   ├── story.json
-│   └── assets/        portraits (a few RedBoard "faces"), background, music
+│   └── assets/        (milestone 5) portrait photo + overlays, music
+├── tools/             board_test.py, playthrough.py
+├── tests/             unit + headless scene tests
 └── README.md          how to run, port setup, controls
 ```
 
@@ -226,11 +231,16 @@ Affection deltas are clamped to 0..16.
 Rules:
 - Dialogue nodes have **exactly 4 choices** so every button always does
   something. `mood` picks the LED glyph shown while the node is on screen;
-  `face` picks the portrait.
+  `face` picks the portrait (defaults to the mood).
+- A node with `"next"` instead of `"choices"` is a *continue* node: any
+  button advances (used for narration beats).
 - Minigame nodes push the minigame scene, then branch on win/lose. ✅ Losing
-  never dead-ends: it routes to a colder branch and costs affection. The
-  good ending requires affection ≥ 12; neutral ≥ 6; bad below that.
-- Optional `"requires": "flag"` on a choice greys it out when unmet.
+  never dead-ends: it routes to a colder branch and costs affection. Until
+  a minigame is built, `MinigameStub` stands in (button 1 = win, 2 = lose)
+  so the whole story is playable.
+- Optional `"requires": "flag"` on a choice greys it out when unmet;
+  `"sets": ["flag"]` sets flags.
+- `story.py` validates all of this at load time and names the broken node.
 
 ### 3.8 LED usage per scene
 
@@ -285,14 +295,15 @@ when their physical button is pressed.
 
 ## 4. Build order
 
-1. `serial_link.py`, `buttons.py`, `leds.py`, `FakeLink`, plus
+1. ✅ `serial_link.py`, `buttons.py`, `leds.py`, `FakeLink`, plus
    `tools/board_test.py`: press button k → row k lights, shows raw words.
    **First board test: confirms button order and LED orientation.**
-2. `engine.py`, `TitleScene`, `DialogueScene` with a 5-node story.
-3. Mood glyphs + affection meter on LEDs; SFX.
-4. `SimonScene` + minigame node type.
-5. Full story (12–15 nodes, 3 endings), portraits.
-6. Ending scene, polish, README, Gradescope screenshot.
+2. ✅ `engine.py`, `TitleScene`, `DialogueScene`, `EndingScene`, story
+   loader/validator, 15-node draft story, mood glyphs + meter flash on LEDs.
+3. SFX + music (`audio.py`).
+4. `SimonScene` + registration in `main.MINIGAMES`.
+5. Story polish, portraits from the board photo.
+6. Polish, Gradescope screenshot.
 
 ## 5. Decisions
 
