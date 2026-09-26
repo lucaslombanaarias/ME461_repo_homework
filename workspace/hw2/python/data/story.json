@@ -103,7 +103,10 @@
         {
           "label": "Wait. Are you pouting? That's kind of cute.",
           "next": "flirt",
-          "affection": 1
+          "affection": 1,
+          "sets": [
+            "flirted"
+          ]
         },
         {
           "label": "Whatever. The Arduino never sulks.",
@@ -172,7 +175,8 @@
           "next": "test1",
           "affection": -1
         }
-      ]
+      ],
+      "heartbeat": true
     },
     "stakes": {
       "mood": "neutral",
@@ -186,7 +190,7 @@
       "intro": "Eyes on the board, not the screen. I'll go slow the first round. I don't go slow twice.",
       "on_win": {
         "next": "win1",
-        "affection": 3
+        "affection": 4
       },
       "on_lose": {
         "next": "lose1",
@@ -205,7 +209,7 @@
         },
         {
           "label": "Lucky guess, honestly.",
-          "next": "end_neutral"
+          "next": "end_lab"
         },
         {
           "label": "Can I take you home? Like, in my backpack.",
@@ -216,7 +220,8 @@
           "label": "Was that your ISR, or are you blushing?",
           "next": "end_good"
         }
-      ]
+      ],
+      "heartbeat": true
     },
     "lose1": {
       "mood": "x",
@@ -230,7 +235,7 @@
         },
         {
           "label": "I'll practice. See you next lab.",
-          "next": "end_neutral"
+          "next": "end_lab"
         },
         {
           "label": "You're worth the retry.",
@@ -257,10 +262,15 @@
       "min_affection": 4,
       "else": "end_bad"
     },
+    "end_lab": {
+      "ending": "neutral",
+      "title": "Pending",
+      "text": "Not a yes. Not a no. A pull request nobody has reviewed.\nThere's lab next week. RED knows your schedule. It set a timer.\nThe LEDs show a question mark. Then dark. Then it again."
+    },
     "end_bad": {
       "ending": "bad",
       "title": "Watchdog Timeout",
-      "text": "RED goes quiet. The LEDs go out one at a time, top row first.\nThe serial port is still open. Every 50 ms a zero comes through.\nNothing else ever does."
+      "text": "RED goes quiet. The LEDs go out one at a time. LED 16 first, then the top row.\nThe serial port is still open. Every 50 ms a zero comes through.\nNothing else ever does."
     },
     "end_unplug": {
       "ending": "bad",

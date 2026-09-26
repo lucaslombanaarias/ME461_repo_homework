@@ -13,8 +13,8 @@ VALID = {
     "start": "a",
     "nodes": {
         "a": {"mood": "neutral", "text": "hi",
-              "choices": [{"label": "1", "next": "b"}, {"label": "2", "next": "b", "affection": -1},
-                          {"label": "3", "next": "g", "requires": "x", "sets": ["x"]},
+              "choices": [{"label": "1", "next": "b", "sets": ["x"]}, {"label": "2", "next": "b", "affection": -1},
+                          {"label": "3", "next": "g", "requires": "x"},
                           {"label": "4", "next": "end"}]},
         "b": {"text": "continue", "next": "g"},
         "g": {"minigame": "simon", "rounds": 3, "intro": "go",
@@ -132,7 +132,26 @@ class Validation(unittest.TestCase):
 
     def test_requires_flag_must_be_settable(self):
         self.assert_broken(lambda d: d["nodes"]["a"]["choices"][2].update(requires="never"),
-                           "requires 'never' but no choice sets it")
+                           "requires 'never' but no other choice sets it")
+
+    def test_choice_cannot_satisfy_its_own_requires(self):
+        def edit(d):
+            d["nodes"]["a"]["choices"][0].pop("sets")
+            d["nodes"]["a"]["choices"][2]["sets"] = ["x"]
+        self.assert_broken(edit, "no other choice sets it")
+
+    def test_unknown_keys_rejected(self):
+        self.assert_broken(lambda d: d["nodes"]["a"]["choices"][1].update(affecton=3), "unknown key(s) ['affecton']")
+        self.assert_broken(lambda d: d["nodes"]["g"]["on_win"].update(sets=["won"]), "unknown key(s) ['sets']")
+        self.assert_broken(lambda d: d["nodes"]["b"].update(nxt="g"), "unknown key(s) ['nxt']")
+        self.assert_broken(lambda d: d["nodes"]["end"].update(mood="heart"), "unknown key(s) ['mood']")
+
+    def test_wrong_types_give_story_errors(self):
+        self.assert_broken(lambda d: d["nodes"]["a"].update(mood=["happy"]), '"mood" must be a string')
+        self.assert_broken(lambda d: d["nodes"]["a"].update(face="hapy"), "unknown face")
+        self.assert_broken(lambda d: d["nodes"]["g"].update(rounds=True), "rounds")
+        self.assert_broken(lambda d: d["nodes"]["a"].update(heartbeat="yes"), "heartbeat")
+        Story(broken(lambda d: d["nodes"]["a"].update(heartbeat=True, face="happy")))   # valid
 
     def test_min_affection_rules(self):
         self.assert_broken(lambda d: d["nodes"]["end"].update(min_affection=17), "min_affection")

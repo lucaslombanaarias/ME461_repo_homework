@@ -65,6 +65,16 @@ class Flow(unittest.TestCase):
         start(s)
         self.assertEqual(len(s.seq), 1)
 
+    def test_round_starts_with_a_dark_lead_in(self):
+        m, s, p = make()
+        start(s)
+        self.assertEqual(s.lit, 0)
+        self.assertEqual(s.led_frame() & 0x7FFF & ~leds.row_mask(4), 0)
+        s.update(simon.LEAD_IN - 0.05)
+        self.assertEqual(s.lit, 0)
+        s.update(0.1)
+        self.assertEqual(s.lit, s.seq[0])
+
     def test_show_lights_each_step_then_waits_for_input(self):
         m, s, p = make()
         start(s)
@@ -79,6 +89,20 @@ class Flow(unittest.TestCase):
             s.update(0.02)
         self.assertEqual(s.phase, "input")
         self.assertEqual(seen, s.seq)
+
+    def test_equal_consecutive_rows_have_a_dark_gap(self):
+        m, s, p = make()
+        start(s)
+        s.update(simon.LEAD_IN + 0.01)
+        s.seq = [2, 2]
+        s.step = 0
+        s._show_step()
+        trace = []
+        while s.phase == "show":
+            trace.append(s.lit)
+            s.update(0.1)                        # the main loop clamps dt to 0.1 s
+        runs = [k for i, k in enumerate(trace) if i == 0 or trace[i - 1] != k]
+        self.assertEqual(runs, [2, 0, 2, 0])
 
     def test_win_after_target_rounds(self):
         m, s, p = make(rounds=3)
@@ -107,6 +131,7 @@ class Flow(unittest.TestCase):
         wrong = 1 if s.seq[0] != 1 else 2
         s.on_button(wrong)
         self.assertEqual(s.phase, "fail")
+        self.assertEqual(s.fail_reason, "wrong")
         s.update(simon.FAIL_TIME + 0.1)
         self.assertEqual(p.result, {"won": False, "rounds": 1})
 
@@ -116,6 +141,8 @@ class Flow(unittest.TestCase):
         self.assertTrue(run_until(s, "input"))
         s.update(simon.INPUT_TIMEOUT + 0.1)
         self.assertEqual(s.phase, "fail")
+        self.assertEqual(s.fail_reason, "timeout")
+        m.draw(self.screen)
         s.update(simon.FAIL_TIME + 0.1)
         self.assertEqual(p.result, {"won": False, "rounds": 0})
 
@@ -132,6 +159,15 @@ class Flow(unittest.TestCase):
         self.assertEqual(s.pips(), leds.mask(0, 4) | leds.mask(1, 4))
         s.completed = 4
         self.assertEqual(s.pips(), leds.row_mask(4) | leds.LED16)
+
+    def test_pips_light_one_per_round_for_five_rounds(self):
+        m, s, p = make(rounds=5)
+        counts = []
+        for c in range(5):
+            s.completed = c
+            counts.append(bin(s.pips()).count("1"))
+        self.assertEqual(counts, [0, 1, 2, 3, 4])
+        self.assertTrue(s.pips() & leds.LED16)        # final round lights LED16
 
     def test_speed_up_but_not_below_min(self):
         m, s, p = make()

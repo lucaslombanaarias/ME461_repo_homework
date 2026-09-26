@@ -334,6 +334,17 @@ real issues; all are fixed and covered by tests:
   by a test.
 - Affection never chose the ending → gated endings.
 
+A second pass on the finished game found 14 more (all fixed): frame time is
+clamped to 100 ms so a window drag can't time out Simon; each Simon round
+starts with a dark lead-in; progress pips light one per round (LED16 = final
+round); a timeout says "Too slow." with a countdown; keyboard taps inside one
+frame are latched like board presses; music tracks are built before the
+window opens; the validator rejects unknown keys, wrong types and a choice
+that satisfies its own `requires`; story data: both flirt routes set
+`flirted`, a Simon win gives +4 so a winner can't reach the bad ending, the
+"next lab" replies go to an ungated *Pending*, and the LED-16 lines now match
+what the LEDs do (`"heartbeat": true` on `win1`/`sync`).
+
 ## 5. Decisions
 
 - ✅ pygame for UI + audio

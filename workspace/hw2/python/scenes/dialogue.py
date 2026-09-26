@@ -152,8 +152,8 @@ class DialogueScene(Scene):
             return leds.meter(self.meter_value)
         mood = (self.node or {}).get("mood", "neutral")
         word = leds.GLYPHS.get(mood, leds.GLYPHS["neutral"])
-        if self.state.affection >= HIGH_AFFECTION:
-            word |= leds.heartbeat(self.t)
+        if self.state.affection >= HIGH_AFFECTION or (self.node or {}).get("heartbeat"):
+            word |= leds.heartbeat(self.t)   # nodes can force the blush ("heartbeat": true)
         return word
 
     def draw(self, screen):

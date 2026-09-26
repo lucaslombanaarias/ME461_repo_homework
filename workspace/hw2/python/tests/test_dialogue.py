@@ -249,6 +249,45 @@ class Flow(unittest.TestCase):
         st.affection = 11
         self.assertFalse(s.led_frame() & leds.LED16)
 
+    def test_node_can_force_heartbeat(self):
+        m, s, st, _ = make()
+        finish_text(s)
+        s.update(5.0)
+        s.t = 0.05
+        st.affection = 3
+        self.assertFalse(s.led_frame() & leds.LED16)
+        s.node["heartbeat"] = True
+        try:
+            self.assertTrue(s.led_frame() & leds.LED16)
+        finally:
+            del s.node["heartbeat"]
+
+    def test_shipped_story_winner_never_gets_the_bad_ending(self):
+        from scenes.simon import SimonScene
+        story = Story.load()
+        for button in (1, 2, 3, 4):
+            state = GameState()
+            state.affection = 0
+            m = SceneManager(state)
+            s = DialogueScene(story, minigames={"simon": lambda n, st: SimonScene(n, st)},
+                              restart=lambda: None, start="test1")
+            m.push(s)
+            m.pop({"won": True, "rounds": 5})          # the Simon scene pops with a win
+            self.assertEqual(s.node_id, "win1")
+            finish_text(s)
+            m.on_button(button)
+            s.update(dialogue.METER_FLASH + 0.05)
+            self.assertIsInstance(m.current, EndingScene, button)
+            self.assertNotEqual(m.current.node["ending"], "bad", button)
+        state = GameState()
+        state.affection = 0
+        m = SceneManager(state)
+        s = DialogueScene(story, restart=lambda: None, start="lose1")
+        m.push(s)
+        finish_text(s)
+        m.on_button(2)                                  # "See you next lab"
+        self.assertEqual(m.current.node["title"], "Pending")
+
     def test_every_scene_draws_without_error(self):
         m, s, st, _ = make()
         for _ in range(3):

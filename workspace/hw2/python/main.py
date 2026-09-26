@@ -29,6 +29,7 @@ from state import GameState  # noqa: E402
 from story import Story, StoryError  # noqa: E402
 
 FPS = 30
+MAX_DT = 0.1            # a stalled frame (window drag, screenshot save) counts as 100 ms, not seconds
 KEY_TO_BUTTON = {pygame.K_1: 1, pygame.K_2: 2, pygame.K_3: 3, pygame.K_4: 4,
                  pygame.K_KP1: 1, pygame.K_KP2: 2, pygame.K_KP3: 3, pygame.K_KP4: 4}
 SCREENSHOT_KEYS = (pygame.K_F12, pygame.K_p)
@@ -118,17 +119,20 @@ def main(argv=None):
 
         events = buttons.ButtonEvents()
         keys_held = [False] * 4
+        keys_tapped = [False] * 4             # key presses since the last poll (see SerialLink._seen)
         toast = None                          # (text, expires_at_ms)
         running = True
         while running and manager.current and not manager.quit_requested:
-            dt = clock.tick(FPS) / 1000.0
+            dt = min(clock.tick(FPS) / 1000.0, MAX_DT)
             for ev in pygame.event.get():
                 if ev.type == pygame.QUIT:
                     running = False
                 elif ev.type in (pygame.KEYDOWN, pygame.KEYUP):
                     down = ev.type == pygame.KEYDOWN
                     if ev.key in KEY_TO_BUTTON:
-                        keys_held[KEY_TO_BUTTON[ev.key] - 1] = down
+                        i = KEY_TO_BUTTON[ev.key] - 1
+                        keys_held[i] = down
+                        keys_tapped[i] |= down
                     elif down and ev.key == pygame.K_ESCAPE:
                         running = False
                     elif down and ev.key in SCREENSHOT_KEYS:
@@ -139,7 +143,9 @@ def main(argv=None):
                 elif ev.type == pygame.WINDOWFOCUSLOST:
                     keys_held = [False] * 4   # never leave a key "held" after alt-tab
 
-            raw = link.button_word() | buttons.pack(keys_held)
+            # A key tapped and released inside one frame still counts as one press.
+            raw = link.button_word() | buttons.pack(keys_held) | buttons.pack(keys_tapped)
+            keys_tapped = [False] * 4
             for k in events.poll(raw):
                 manager.on_button(k)
             manager.held = list(events.held)

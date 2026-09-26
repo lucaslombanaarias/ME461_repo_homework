@@ -40,7 +40,7 @@ def key(k, hold=0.12):
 
 def show_time(round_no):
     on = max(simon.ON_MIN, simon.ON_START - simon.ON_STEP * (round_no - 1))
-    return round_no * (on + simon.GAP)
+    return simon.LEAD_IN + round_no * (on + simon.GAP)
 
 
 def play_simon():

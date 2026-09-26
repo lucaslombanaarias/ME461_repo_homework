@@ -144,13 +144,14 @@ class Audio:
 
     @staticmethod
     def pre_init():
-        """Call before pygame.init() so the mixer opens with our format."""
-        pygame.mixer.pre_init(RATE, -16, 1, 256)
+        """Call before pygame.init() so the mixer opens with our format
+        (allowedchanges=0: SDL converts instead of switching to 48 kHz stereo)."""
+        pygame.mixer.pre_init(RATE, -16, 1, 256, allowedchanges=0)
 
     def init(self):
         try:
             if not pygame.mixer.get_init():
-                pygame.mixer.init(RATE, -16, 1, 256)
+                pygame.mixer.init(RATE, -16, 1, 256, allowedchanges=0)
         except pygame.error as e:            # no sound device: play nothing, never crash
             print(f"audio disabled: {e}")
             self.enabled = False
@@ -160,6 +161,8 @@ class Audio:
         self.channel = pygame.mixer.Channel(0)
         for name, (notes, wave, volume) in SFX.items():
             self.sfx[name] = self._load("sfx", name, ".wav") or self._sound(sequence_samples(notes, wave, volume))
+        for name in TRACKS:                  # build now, before the window opens, not on a scene change
+            self._track(name)
         self.enabled = True
         return self
 

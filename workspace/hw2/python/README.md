@@ -61,9 +61,10 @@ opened but is silent (wrong port, or press RESET on the board).
 ### Simon Says
 
 RED lights a row, then a longer pattern each round; press the matching button
-numbers back. 3 seconds of silence or a wrong button ends the round. Win 5
-rounds → +3 sync, lose → −2 and a colder branch. Affection decides the ending:
-≥ 11 *Committed*, ≥ 4 *Pending*, otherwise *Watchdog Timeout*.
+numbers back. Each round starts with a short dark pause, then the pattern.
+3 seconds of silence (a countdown is shown) or a wrong button ends the round.
+Win 5 rounds → +4 sync, lose → −2 and a colder branch. Affection decides the
+ending: ≥ 11 *Committed*, ≥ 4 *Pending*, otherwise *Watchdog Timeout*.
 
 ### Sound
 

@@ -10,7 +10,8 @@ Node kinds (a node is exactly one of these):
              "min_affection"?: n, "else"?: "<node id>"}   below n, go to else instead
 
 dialogue/continue nodes may also carry "speaker" (default RED), "face"
-(portrait name) and "mood" (LED glyph name from leds.GLYPHS).
+(portrait name), "mood" (LED glyph name from leds.GLYPHS) and
+"heartbeat": true (LED16 beats on this node whatever the affection).
 
 Every mistake in the file is reported with the node id, so writing story is
 safe: the game refuses to start on a broken story instead of crashing later.
@@ -28,6 +29,25 @@ CHOICES_PER_NODE = 4
 
 class StoryError(ValueError):
     pass
+
+
+FACES = ("neutral", "happy", "heart", "angry", "surprised", "sleepy", "question")   # portrait.draw_features
+COMMON_KEYS = {"text", "speaker", "face", "mood", "heartbeat"}
+NODE_KEYS = {
+    "dialogue": COMMON_KEYS | {"choices"},
+    "continue": COMMON_KEYS | {"next"},
+    "minigame": {"minigame", "intro", "rounds", "on_win", "on_lose"},
+    "ending": {"ending", "title", "text", "min_affection", "else"},
+}
+CHOICE_KEYS = {"label", "next", "affection", "requires", "sets"}
+BRANCH_KEYS = {"next", "affection"}
+
+
+def _check_keys(obj, allowed, what):
+    """A misspelled key ("affecton") would otherwise be silently ignored."""
+    unknown = sorted(set(obj) - allowed)
+    if unknown:
+        raise StoryError(f"{what} has unknown key(s) {unknown}; allowed: {sorted(allowed)}")
 
 
 def _no_duplicate_keys(pairs):
@@ -119,15 +139,16 @@ class Story:
                 if target not in self.nodes:
                     raise StoryError(f"node {nid!r} points to missing node {target!r}")
 
-        # A "requires" flag that no choice ever sets would lock a button forever.
-        settable = set()
-        for node in self.nodes.values():
-            for c in node.get("choices", []):
-                settable.update(c.get("sets", []))
+        # A "requires" flag that no *other* choice sets would lock a button forever.
+        setters = {}
         for nid, node in self.nodes.items():
             for i, c in enumerate(node.get("choices", []), 1):
-                if "requires" in c and c["requires"] not in settable:
-                    raise StoryError(f"node {nid!r} choice {i}: requires {c['requires']!r} but no choice sets it")
+                for flag in c.get("sets", []):
+                    setters.setdefault(flag, set()).add((nid, i))
+        for nid, node in self.nodes.items():
+            for i, c in enumerate(node.get("choices", []), 1):
+                if "requires" in c and not (setters.get(c["requires"], set()) - {(nid, i)}):
+                    raise StoryError(f"node {nid!r} choice {i}: requires {c['requires']!r} but no other choice sets it")
 
         # Affection-gated endings must fall through to an ending eventually.
         for nid, node in self.nodes.items():
@@ -149,12 +170,17 @@ class Story:
         if len(kinds) != 1:
             raise StoryError(f"must have exactly one of choices/next/minigame/ending, has {kinds}")
         kind = self.kind(node)
+        _check_keys(node, NODE_KEYS[kind], f"{kind} node")
 
-        if "mood" in node and node["mood"] not in leds.GLYPHS:
-            raise StoryError(f"unknown mood {node['mood']!r}; options: {sorted(leds.GLYPHS)}")
-        for key in ("speaker", "face", "intro", "title"):
+        for key in ("speaker", "face", "mood", "intro", "title"):
             if key in node and not isinstance(node[key], str):
                 raise StoryError(f'"{key}" must be a string')
+        if "mood" in node and node["mood"] not in leds.GLYPHS:
+            raise StoryError(f"unknown mood {node['mood']!r}; options: {sorted(leds.GLYPHS)}")
+        if "face" in node and node["face"] not in FACES:
+            raise StoryError(f"unknown face {node['face']!r}; options: {sorted(FACES)}")
+        if "heartbeat" in node and not isinstance(node["heartbeat"], bool):
+            raise StoryError('"heartbeat" must be true or false')
 
         if kind in ("dialogue", "continue"):
             if not isinstance(node.get("text"), str) or not node["text"].strip():
@@ -174,12 +200,14 @@ class Story:
         elif kind == "minigame":
             if not isinstance(node["minigame"], str):
                 raise StoryError('"minigame" must be a name string')
-            if "rounds" in node and (not isinstance(node["rounds"], int) or node["rounds"] < 1):
+            r = node.get("rounds", 1)
+            if isinstance(r, bool) or not isinstance(r, int) or r < 1:
                 raise StoryError('"rounds" must be a positive integer')
             for key in ("on_win", "on_lose"):
                 branch = node.get(key)
                 if not isinstance(branch, dict) or not isinstance(branch.get("next"), str):
                     raise StoryError(f'"{key}" must be an object with "next"')
+                _check_keys(branch, BRANCH_KEYS, f'"{key}"')
                 self._validate_affection(branch)
         elif kind == "ending":
             if node["ending"] not in ENDINGS:
@@ -199,6 +227,7 @@ class Story:
     def _validate_choice(self, c):
         if not isinstance(c, dict):
             raise StoryError("must be an object")
+        _check_keys(c, CHOICE_KEYS, "choice")
         if not isinstance(c.get("label"), str) or not c["label"].strip():
             raise StoryError('needs a "label"')
         if not isinstance(c.get("next"), str):
@@ -219,7 +248,10 @@ if __name__ == "__main__":
     import sys
 
     path = sys.argv[1] if len(sys.argv) > 1 else DEFAULT_PATH
-    story = Story.load(path)
+    try:
+        story = Story.load(path)
+    except StoryError as e:
+        sys.exit(f"story error: {e}")
     kinds = {}
     for node in story.nodes.values():
         kinds[Story.kind(node)] = kinds.get(Story.kind(node), 0) + 1
