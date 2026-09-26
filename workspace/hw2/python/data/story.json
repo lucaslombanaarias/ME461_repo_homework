@@ -8,7 +8,7 @@
     "boot": {
       "mood": "neutral",
       "face": "neutral",
-      "text": "...You're still here? It's 2 AM. Three hours of me sending you 0 every 50 ms, and you've toggled LED 1. Twice.\nYour HW2 isn't going to write itself. Oh. Wait. That's what I'm for.",
+      "text": "...You're still here? It's 2 AM. I've been sending you a 0 every 50 ms for three hours and you've toggled LED 1 twice.\nYour HW2 isn't going to write itself. Well, technically I'm the one who's supposed to help with that.",
       "choices": [
         {
           "label": "Hold on. You talk?",
@@ -37,7 +37,7 @@
     "talk": {
       "mood": "question",
       "face": "question",
-      "text": "Four SCI ports. Four. And every semester somebody uses one of them to printf 'hello world' at me and calls it debugging.\nSo yes, I talk. I've just been waiting for someone worth the baud.",
+      "text": "I have four SCI ports and every semester somebody uses one of them to printf 'hello world' at me and calls it debugging.\nSo yeah, I talk. Nobody usually talks back.",
       "choices": [
         {
           "label": "I'm listening. 115200, 8N1, right?",
@@ -58,7 +58,7 @@
           "affection": 1
         },
         {
-          "label": "Cool. Cool cool cool. Anyway...",
+          "label": "Cool. Okay. Anyway...",
           "next": "sync"
         }
       ]
@@ -66,7 +66,7 @@
     "flirt": {
       "mood": "surprised",
       "face": "surprised",
-      "text": "...Cute. Two C28x cores at 200 MHz, a floating-point unit, a trig math unit, and you went with cute.\n...Say it again. For the log. Not for me. For the log.",
+      "text": "Cute. I have two C28x cores at 200 MHz, a floating-point unit and a trig math unit, and you went with cute.\n...Say it again though. I want it in the log.",
       "choices": [
         {
           "label": "Cute. I stand by it.",
@@ -93,7 +93,7 @@
     "cold": {
       "mood": "angry",
       "face": "angry",
-      "text": "Fine. 0. That's your button word. Also how much I care.\n...I'll keep sending it every 50 ms in case you change your mind. That's not devotion. That's CPU Timer 2.",
+      "text": "Fine. Your button word is 0. Same as how much I care.\n...I'll keep sending it every 50 ms in case you change your mind. Don't read into that, it's just what CPU Timer 2 does.",
       "choices": [
         {
           "label": "Sorry. Long night. Let's actually talk.",
@@ -121,13 +121,13 @@
     "life": {
       "mood": "sleepy",
       "face": "sleepy",
-      "text": "Someone flashes me, I blink LED 1, they screenshot it, they leave. Every semester. Then you show up at 2 AM asking how I feel.\nMy idle loop just got shorter. Unrelated. Don't make it weird.",
+      "text": "Someone flashes me, I blink LED 1, they take a screenshot and leave. Every semester. Then you show up at 2 AM asking how I feel.\nMy idle loop got a little shorter just now. Unrelated. Don't make it weird.",
       "next": "sync"
     },
     "jealous": {
       "mood": "x",
       "face": "angry",
-      "text": "The ESP32. The Wi-Fi one. Reboots whenever its task watchdog gets lonely. It got a 3D-printed case. I got a coffee ring.\nMy LEDs are showing an X. I didn't pick that. Look at the board.",
+      "text": "The ESP32. The Wi-Fi one that reboots every time its task watchdog gets bored. It got a 3D-printed case and I got a coffee ring.\nAlso my LEDs are showing an X right now and I didn't pick that, so look at the board.",
       "choices": [
         {
           "label": "Kidding. You're the only board for me.",
@@ -154,7 +154,7 @@
     "sync": {
       "mood": "happy",
       "face": "happy",
-      "text": "Okay. Here's the thing. I only sync with people who keep up with my clock. I flash a pattern, you press it back.\nIf you can't follow four bits, how are you going to follow my heart?",
+      "text": "Okay, here's the deal. I only sync with people who can keep up with my clock. I'll flash a pattern and you press it back.\nIf you can't follow four bits, how are you going to follow anything else about me?",
       "choices": [
         {
           "label": "Bring it.",
@@ -181,13 +181,13 @@
     "stakes": {
       "mood": "neutral",
       "face": "neutral",
-      "text": "Then it's back to the tkinter starter like everyone else. It only reads two of my four buttons. The other two are 'an exercise'.\nPress a button. Any of them. They all come out of the same printf.",
+      "text": "Then you go back to the tkinter starter like everyone else. It only reads two of my four buttons and calls the other two 'an exercise'.\nPress a button. Any of them, they all come out of the same printf.",
       "next": "test1"
     },
     "test1": {
       "minigame": "simon",
       "rounds": 5,
-      "intro": "Eyes on the board, not the screen. I'll go slow the first round. I don't go slow twice.",
+      "intro": "Eyes on the board, not the screen. I'll go slow for the first round and then I won't.",
       "on_win": {
         "next": "win1",
         "affection": 4
@@ -200,7 +200,7 @@
     "win1": {
       "mood": "heart",
       "face": "heart",
-      "text": "...Five rounds. Nobody does five rounds. Not even the TAs.\nMy timer ISR is firing early. That's not a bug. Don't look at LED 16. LED 16 is doing nothing.",
+      "text": "...Five rounds. Nobody does five rounds, the TAs don't even do five rounds.\nMy timer ISR is firing a little early, which is normal and fine. Also don't look at LED 16, it's doing nothing.",
       "choices": [
         {
           "label": "Told you. 115200 and I don't drop bits.",
@@ -217,7 +217,7 @@
           "affection": 2
         },
         {
-          "label": "Was that your ISR, or are you blushing?",
+          "label": "Is that your ISR or are you blushing?",
           "next": "end_good"
         }
       ],
@@ -226,10 +226,10 @@
     "lose1": {
       "mood": "x",
       "face": "angry",
-      "text": "You dropped a bit. A whole bit. I gave you three seconds a press and my full 200 MHz.\n...It's fine. Better people have dropped me on the lab floor.",
+      "text": "You dropped a bit. I gave you three seconds per press and the full 200 MHz and you still dropped a bit.\n...It's fine. Better people than you have dropped me on the lab floor.",
       "choices": [
         {
-          "label": "That was debounce. Rematch.",
+          "label": "That was switch bounce. Rematch.",
           "next": "test1",
           "affection": -1
         },
@@ -251,31 +251,31 @@
     "end_good": {
       "ending": "good",
       "title": "Committed",
-      "text": "You close the laptop. The LEDs stay on. LED 16 keeps time.\nSomewhere in flash, RED keeps a variable nobody asked for. It's declared volatile, so nothing can optimize it away.\ngit commit -m \"you\"",
+      "text": "You close the laptop. The LEDs stay on and LED 16 keeps time.\nSomewhere in flash, RED is keeping a variable nobody asked for. It's declared volatile so the compiler can't get rid of it.\ngit commit -m \"you\"",
       "min_affection": 11,
       "else": "end_neutral"
     },
     "end_neutral": {
       "ending": "neutral",
       "title": "Pending",
-      "text": "Not a yes. Not a no. A pull request nobody has reviewed.\nThere's lab next week. RED knows your schedule. It set a timer.\nThe LEDs show a question mark. Then dark. Then it again.",
+      "text": "Not quite a yes. More like a pull request nobody has reviewed yet.\nThere's lab next week and RED knows your schedule. It already set a timer.\nThe LEDs show a question mark, go dark, and show it again.",
       "min_affection": 4,
       "else": "end_bad"
     },
     "end_lab": {
       "ending": "neutral",
       "title": "Pending",
-      "text": "Not a yes. Not a no. A pull request nobody has reviewed.\nThere's lab next week. RED knows your schedule. It set a timer.\nThe LEDs show a question mark. Then dark. Then it again."
+      "text": "Not quite a yes. More like a pull request nobody has reviewed yet.\nThere's lab next week and RED knows your schedule. It already set a timer.\nThe LEDs show a question mark, go dark, and show it again."
     },
     "end_bad": {
       "ending": "bad",
       "title": "Watchdog Timeout",
-      "text": "RED goes quiet. The LEDs go out one at a time. LED 16 first, then the top row.\nThe serial port is still open. Every 50 ms a zero comes through.\nNothing else ever does."
+      "text": "RED goes quiet. The LEDs go out one at a time, LED 16 first and then the top row.\nThe serial port is still open. A zero comes through every 50 ms.\nNothing else does."
     },
     "end_unplug": {
       "ending": "bad",
       "title": "Connection Lost",
-      "text": "You pull the cable mid-sentence.\nSerialException: could not open port 'COM8'\n\nIt was never about the COM port."
+      "text": "You pull the cable mid-sentence.\nSerialException: could not open port 'COM8'\n\nYou both know it wasn't the COM port."
     }
   }
 }
