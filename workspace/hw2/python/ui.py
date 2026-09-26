@@ -1,10 +1,11 @@
 """Drawing helpers shared by the scenes.  Window is 960x600."""
 
-import math
-
 import pygame
 
 W, H = 960, 600
+
+# The live LED mirror lives here on every screen; scenes keep clear of it.
+MIRROR_RECT = pygame.Rect(766, 88, 154, 190)
 
 BG_TOP = (30, 18, 26)
 BG_BOTTOM = (10, 7, 12)
@@ -50,9 +51,15 @@ def wrap(text, fnt, width):
     return lines
 
 
-def draw_text(surface, text, fnt, color, x, y, width=None, line_gap=4):
-    """Draw (optionally wrapped) text; returns the height used."""
+def draw_text(surface, text, fnt, color, x, y, width=None, line_gap=4, max_lines=None):
+    """Draw (optionally wrapped) text; returns the height used.
+
+    max_lines is a hard guard against overflowing a panel: extra lines are
+    dropped (the story tests make sure shipped text never gets that far).
+    """
     lines = wrap(text, fnt, width) if width else text.split("\n")
+    if max_lines is not None:
+        lines = lines[:max_lines]
     step = fnt.get_linesize() + line_gap
     for i, line in enumerate(lines):
         if line:
@@ -116,75 +123,8 @@ def draw_hint(surface, text, cx, y, blink_t=None):
     surface.blit(img, img.get_rect(midtop=(cx, y)))
 
 
-# -- RED's portrait ---------------------------------------------------------
-# Placeholder drawn face until the photo overlays exist.  The face name comes
-# from the story node ("face": "happy" etc.) and falls back to neutral.
-
 def draw_portrait(surface, rect, face="neutral", t=0.0):
-    rect = pygame.Rect(rect)
-    draw_panel(surface, rect, PCB, PCB_EDGE, 16)
-    # Mounting holes, pin header and silkscreen so it reads as a PCB
-    for cx in (rect.x + 16, rect.right - 16):
-        for cy in (rect.y + 16, rect.bottom - 16):
-            pygame.draw.circle(surface, (32, 24, 26), (cx, cy), 6)
-            pygame.draw.circle(surface, (200, 170, 120), (cx, cy), 6, 1)
-    pins_y = rect.bottom - 34
-    for i in range((rect.w - 64) // 16):
-        pygame.draw.rect(surface, (200, 170, 120), (rect.x + 32 + i * 16, pins_y, 6, 16))
-    if rect.w >= 200:
-        surface.blit(font(12, mono=True).render("RED  200MHz  C28x", True, SILK), (rect.x + 24, rect.y + 32))
-
-    s = rect.w / 240.0                # face features scale with the portrait
-    cx, cy = rect.centerx, rect.centery - int(10 * s)
-    eye_dx, eye_w, r = int(42 * s), int(22 * s), max(3, int(8 * s))
-    stroke = max(2, int(4 * s))
-    blink = (t % 4.0) > 3.85          # blink every 4 s
-
-    def eye(x, y):
-        if blink or face == "sleepy":
-            pygame.draw.line(surface, SILK, (x - eye_w // 2, y), (x + eye_w // 2, y), stroke)
-        elif face == "surprised":
-            pygame.draw.circle(surface, SILK, (x, y), int(14 * s), max(2, int(3 * s)))
-            pygame.draw.circle(surface, SILK, (x, y), max(2, int(5 * s)))
-        elif face == "heart":
-            _heart(surface, x, y, max(6, int(12 * s)), ACCENT)
-        elif face == "happy":
-            pygame.draw.arc(surface, SILK, (x - int(12 * s), y - int(10 * s), int(24 * s), int(20 * s)),
-                            0, math.pi, stroke)
-        else:
-            pygame.draw.circle(surface, SILK, (x, y), r)
-
-    eye(cx - eye_dx, cy)
-    eye(cx + eye_dx, cy)
-
-    if face == "angry":
-        for sign in (-1, 1):
-            ex = cx + sign * eye_dx
-            pygame.draw.line(surface, SILK, (ex + sign * int(14 * s), cy - int(22 * s)),
-                             (ex - sign * int(12 * s), cy - int(12 * s)), stroke)
-    elif face == "question":
-        pygame.draw.line(surface, SILK, (cx + eye_dx - int(14 * s), cy - int(24 * s)),
-                         (cx + eye_dx + int(14 * s), cy - int(20 * s)), stroke)
-
-    my = cy + int(44 * s)
-    if face in ("happy", "heart"):
-        pygame.draw.arc(surface, SILK, (cx - int(30 * s), my - int(20 * s), int(60 * s), int(30 * s)),
-                        math.pi, 2 * math.pi, stroke)
-    elif face == "angry":
-        pygame.draw.arc(surface, SILK, (cx - int(26 * s), my, int(52 * s), int(26 * s)), 0, math.pi, stroke)
-    elif face == "surprised":
-        pygame.draw.circle(surface, SILK, (cx, my + int(4 * s)), int(10 * s), max(2, int(3 * s)))
-    elif face == "sleepy":
-        pygame.draw.line(surface, SILK, (cx - int(12 * s), my + 2), (cx + int(12 * s), my + 2), stroke)
-    else:
-        pygame.draw.line(surface, SILK, (cx - int(22 * s), my), (cx + int(22 * s), my), stroke)
-
-    if face in ("heart", "happy", "surprised"):
-        for bx in (cx - eye_dx - int(8 * s), cx + eye_dx + int(8 * s)):
-            pygame.draw.circle(surface, (210, 80, 90), (bx, cy + int(22 * s)), max(4, int(9 * s)))
-
-
-def _heart(surface, x, y, s, color):
-    pygame.draw.circle(surface, color, (x - s // 2, y - s // 4), s // 2)
-    pygame.draw.circle(surface, color, (x + s // 2, y - s // 4), s // 2)
-    pygame.draw.polygon(surface, color, [(x - s, y - s // 4 + 1), (x + s, y - s // 4 + 1), (x, y + s)])
+    """RED's face: a photo of the board with an expression, or a drawn PCB.
+    See portrait.py (imported lazily because it uses the colors above)."""
+    import portrait
+    portrait.draw_portrait(surface, rect, face, t)

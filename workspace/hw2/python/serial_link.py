@@ -10,10 +10,13 @@ without the board plugged in.
 """
 
 import threading
+import time
 
 import buttons
 
 BAUD = 115200
+RESEND_SECONDS = 0.5     # re-send the LED word this often even if unchanged (board resets)
+STALE_SECONDS = 1.0      # no line from the board for this long = "not alive"
 
 
 class LinkBase:
@@ -28,6 +31,10 @@ class LinkBase:
         """Send a 16-bit LED word.  Cheap to call every frame."""
         raise NotImplementedError
 
+    def alive(self):
+        """True while the board is actually talking to us."""
+        return self.connected
+
     def close(self):
         pass
 
@@ -39,9 +46,12 @@ class SerialLink(LinkBase):
         self.port = port
         self.ser = serial.Serial(port, baud, timeout=0.1)
         self._lock = threading.Lock()
-        self._raw = 0
+        self._raw = 0            # latest sample
+        self._seen = 0           # bits that were high in any sample since the last poll
         self._led = None
+        self._led_at = 0.0
         self.rx_count = 0
+        self.last_rx = time.monotonic()
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._reader, daemon=True)
         self._thread.start()
@@ -52,6 +62,8 @@ class SerialLink(LinkBase):
             try:
                 line = self.ser.readline()
             except Exception:          # board unplugged mid-read
+                with self._lock:
+                    self._raw = self._seen = 0
                 self.connected = False
                 return
             text = line.decode("ascii", errors="ignore").strip()
@@ -63,17 +75,28 @@ class SerialLink(LinkBase):
                 continue
             with self._lock:
                 self._raw = value
+                self._seen |= value
                 self.rx_count += 1
+                self.last_rx = time.monotonic()
 
     def button_word(self):
+        # A press that started and ended between two polls (a slow frame)
+        # would be lost if we only returned the latest sample; the latch makes
+        # it show as held for exactly one poll instead.
         with self._lock:
-            return self._raw
+            word = self._raw | self._seen
+            self._seen = 0
+            return word
+
+    def alive(self):
+        return self.connected and time.monotonic() - self.last_rx < STALE_SECONDS
 
     def set_leds(self, word):
         word &= 0xFFFF
-        if word == self._led:      # the board keeps its state; only send changes
-            return
-        self._led = word
+        now = time.monotonic()
+        if word == self._led and now - self._led_at < RESEND_SECONDS:
+            return                     # the board keeps its state; refresh only occasionally
+        self._led, self._led_at = word, now
         self._write(word)
 
     def _write(self, word):
@@ -112,6 +135,9 @@ class FakeLink(LinkBase):
 
     def set_leds(self, word):
         self.led = word & 0xFFFF
+
+    def alive(self):
+        return True
 
 
 def open_link(port):

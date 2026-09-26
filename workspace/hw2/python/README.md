@@ -1,8 +1,9 @@
 # Baud to Love — ME461 HW2
 
 A dating sim where you date your RedBoard. The Python window is the chat;
-the 16 LEDs on the board are RED's face and mood; the 4 push-buttons pick
-your replies and play the minigames. Design notes: `../ARCHITECTURE.md`.
+the 16 LEDs on the board are RED's face, mood and affection meter; the 4
+push-buttons pick your replies and play Simon Says. Design notes:
+`../ARCHITECTURE.md`.
 
 ## Setup
 
@@ -10,8 +11,8 @@ your replies and play the minigames. Design notes: `../ARCHITECTURE.md`.
 pip install -r requirements.txt
 ```
 
-Flash the unmodified `HW2code` project to the board, find its COM port
-(Device Manager → Ports → XDS100 Class USB Serial Port, or `ls /dev/cu.*`).
+Flash the unmodified `HW2code` project to the board and find its COM port
+(Device Manager → Ports → XDS100 Class USB Serial Port; on a Mac `ls /dev/cu.*`).
 
 ## 1. Test the board first
 
@@ -33,36 +34,89 @@ python main.py --fake                    # no board
 python main.py --fake --start sync       # jump to a story node while writing
 ```
 
-Controls: physical buttons 1–4 (keys 1–4 always work as a backup),
-`F12` saves `screenshot_N.png` next to `main.py` (for Gradescope), `Esc` quits.
+| Key | Does |
+|---|---|
+| board buttons 1–4 | pick reply 1–4 / Simon rows 1–4 / any button to continue |
+| keys `1`–`4` | same thing, as a backup if the board misbehaves |
+| `P` or `F12` | save `screenshot_N.png` next to `main.py` (for Gradescope) |
+| `M` | mute |
+| `Esc` | quit (LEDs are switched off and the port released) |
 
 While RED is typing, any button skips to the full line. Then buttons 1–4 pick
-the reply with that number. Nodes marked "press any button" continue on any
-button. Until Simon Says is built, its node shows a stub: 1 = win, 2 = lose.
+the reply with that number. The status line under the title says whether the
+board is talking (`board on COM8`), was never found (`no board on COM8 …`), or
+opened but is silent (wrong port, or press RESET on the board).
+
+### What the LEDs do
+
+- Title: breathing bar, LED16 heartbeat.
+- Dialogue: RED's mood as a 3×5 glyph (neutral / happy / heart / angry / `?` /
+  `!` / `X` / sleepy). After a reply that changes affection the SYNC meter
+  (0–16 LEDs) flashes for a second. LED16 beats once affection ≥ 12.
+- Simon Says: button k ↔ LED row k−1 (3 LEDs). Bottom row + LED16 are the 4
+  progress pips. Round clear = fill sweep; fail = blinking X.
+- Endings: heart + heartbeat (good), blinking `?` (neutral), LEDs going out one
+  by one (bad).
+
+### Simon Says
+
+RED lights a row, then a longer pattern each round; press the matching button
+numbers back. 3 seconds of silence or a wrong button ends the round. Win 5
+rounds → +3 sync, lose → −2 and a colder branch. Affection decides the ending:
+≥ 11 *Committed*, ≥ 4 *Pending*, otherwise *Watchdog Timeout*.
+
+### Sound
+
+Everything is synthesized at startup (no files needed) and plays on the
+laptop; the board's buzzer is not reachable through the HW2 firmware. To
+replace a sound, drop `data/assets/sfx/<name>.wav` or
+`data/assets/music/<track>.ogg` (names in `audio.py`).
+
+### Use a photo of your board as RED's face
+
+Save a straight-on photo as `data/assets/board.png`. It is scaled to fit and
+the expressions are drawn on top. If the eyes/mouth land in the wrong place,
+add `data/assets/board_face.json`:
+
+```json
+{"eye_l": [0.36, 0.42], "eye_r": [0.64, 0.42], "mouth": [0.50, 0.62], "scale": 1.0}
+```
+
+(fractions of the image width/height). Without a photo a drawn PCB is used.
 
 ## Writing story
 
 `data/story.json` is the whole script; `python story.py` validates it and
 lists unreachable nodes. Node kinds and fields are documented at the top of
 `story.py`. Rules of thumb: every dialogue node has exactly 4 choices (one per
-button), text fits ~4 lines, labels ≤ ~48 characters, `mood` is one of the
-glyph names in `leds.py` (`heart neutral happy angry sleepy surprised question x`).
+button), text fits 4 lines, labels ≤ 2 lines, `mood` is a glyph name from
+`leds.py`. Endings can be gated: `"min_affection": 11, "else": "end_neutral"`.
+`tests/test_fit.py` measures every string with the real fonts.
+
+## Demo checklist (TA)
+
+1. `python tools/board_test.py --port COMx`: buttons light rows, glyphs read right.
+2. `python main.py --port COMx`: title → a few replies (LED mood changes, SYNC
+   flash) → "Bring it." → Simon Says on the LEDs → ending.
+3. Press `P` on the dialogue screen for the Gradescope screenshot.
 
 ## Layout
 
 ```
 python/
-  main.py          entry point; main loop; keyboard backup; screenshots
+  main.py          entry point; main loop; keyboard backup; screenshots; status
   engine.py        Scene base class + SceneManager (a stack)
   state.py         GameState: affection, flags, history
   story.py         story.json loader + validator (also a CLI)
-  ui.py            fonts, panels, choice cards, sync meter, RED's portrait
+  ui.py            fonts, panels, choice cards, sync meter
+  portrait.py      RED's face: board photo + expression overlay, drawn fallback
+  audio.py         synthesized SFX and music loops
   leds.py          3x5 grid + LED16: masks, glyphs, meter, heartbeat
   ledmirror.py     draws the grid in pygame
   buttons.py       button levels -> press events, BUTTON_BITS mapping
   serial_link.py   COM port (background reader thread) + FakeLink
-  scenes/          title.py, dialogue.py (+ MinigameStub), ending.py
-  data/            story.json
+  scenes/          title.py, dialogue.py (+ MinigameStub), simon.py, ending.py
+  data/            story.json (+ optional assets/)
   tools/           board_test.py, playthrough.py (headless smoke test)
   tests/           SDL_VIDEODRIVER=dummy python -m unittest discover -s tests
 ```

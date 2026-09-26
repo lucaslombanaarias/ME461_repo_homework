@@ -239,8 +239,11 @@ Rules:
   a minigame is built, `MinigameStub` stands in (button 1 = win, 2 = lose)
   so the whole story is playable.
 - Optional `"requires": "flag"` on a choice greys it out when unmet;
-  `"sets": ["flag"]` sets flags.
-- `story.py` validates all of this at load time and names the broken node.
+  `"sets": ["flag"]` sets flags (a `requires` nothing sets is a validation error).
+- Endings can be **affection-gated**: `"min_affection": 11, "else": "end_neutral"`.
+  Shipped thresholds: good ≥ 11, neutral ≥ 4, else bad. Start is 6, max 16.
+- `story.py` validates all of this at load time (duplicate ids, dangling
+  links, BOMs, gate loops...) and names the broken node.
 
 ### 3.8 LED usage per scene
 
@@ -299,11 +302,37 @@ when their physical button is pressed.
    `tools/board_test.py`: press button k → row k lights, shows raw words.
    **First board test: confirms button order and LED orientation.**
 2. ✅ `engine.py`, `TitleScene`, `DialogueScene`, `EndingScene`, story
-   loader/validator, 15-node draft story, mood glyphs + meter flash on LEDs.
-3. SFX + music (`audio.py`).
-4. `SimonScene` + registration in `main.MINIGAMES`.
-5. Story polish, portraits from the board photo.
-6. Polish, Gradescope screenshot.
+   loader/validator, 15-node story, mood glyphs + meter flash on LEDs.
+3. ✅ SFX + music (`audio.py`, synthesized, laptop speakers).
+4. ✅ `SimonScene`, registered in `main.MINIGAMES`.
+5. ✅ Story rewritten (judge panel), affection-gated endings, photo portrait
+   support (`portrait.py`, drop `data/assets/board.png`).
+6. ✅ Robustness pass from the adversarial review (see §7).
+
+## 7. Review findings applied
+
+An automated multi-lens review (correctness, pygame/runtime, hardware
+protocol, demo/UX, tests) with per-finding adversarial verification found 19
+real issues; all are fixed and covered by tests:
+
+- 4-line text overflowed the dialogue box → layout re-cut, `max_lines` guard,
+  `tests/test_fit.py` measures every story string with the real fonts.
+- Ending dismissed with no restart callback crashed → `EndingScene` quits.
+- Meter contained LED16 so the heartbeat was invisible → LED16 is last.
+- Affection flash lost on the last choice before an ending/minigame →
+  transition waits for the flash.
+- Missing/invalid/BOM story file gave a traceback → one-line error; `--start`
+  validated; duplicate node ids and unset `requires` flags rejected.
+- Screenshot only on F12 (a media key on Macs) → `P` too, with a toast.
+- Long COM error status clipped → short status, full error on the console.
+- A press shorter than one frame could be dropped → reader latches levels
+  between polls.
+- LED word cached forever → re-sent every 0.5 s so a board reset recovers.
+- "board on COMx" shown for a silent port → `alive()` + on-screen warning.
+- Ctrl-C skipped `link.close()` → try/finally; LEDs off, port released.
+- Stub/Simon panels under the LED mirror → `ui.MIRROR_RECT` reserved, checked
+  by a test.
+- Affection never chose the ending → gated endings.
 
 ## 5. Decisions
 
@@ -319,5 +348,7 @@ when their physical button is pressed.
 
 ## 6. Open questions
 
-- ❓ Physical button order: verify with `tools/board_test.py`
-- ❓ Need a photo of the board for the portraits
+- ❓ Physical button order: verify with `tools/board_test.py` (one list,
+  `buttons.BUTTON_BITS`, to flip)
+- ❓ Photo of the board for the portraits: drop it at
+  `python/data/assets/board.png`; the drawn PCB is used until then

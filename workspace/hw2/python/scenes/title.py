@@ -4,6 +4,7 @@ import math
 
 import leds
 import ui
+from audio import audio
 from engine import Scene
 
 
@@ -14,9 +15,11 @@ class TitleScene(Scene):
 
     def enter(self, state):
         self.t = 0.0
+        audio.music("title")
 
     def on_button(self, k):
         if self.t > 0.3:                    # ignore the press that got us here
+            audio.play("start")
             self.manager.replace(self.next_factory())
 
     def update(self, dt):
@@ -31,7 +34,7 @@ class TitleScene(Scene):
         screen.blit(sub, sub.get_rect(center=(ui.W // 2, 250)))
         ui.draw_portrait(screen, (ui.W // 2 - 70, 290, 140, 140), "neutral", self.t)
         ui.draw_hint(screen, "press any button", ui.W // 2, 450, self.t)
-        ui.draw_hint(screen, "buttons 1-4 on the board  |  keys 1-4 as backup  |  F12 screenshot  |  Esc quit",
+        ui.draw_hint(screen, "buttons 1-4 on the board  |  keys 1-4 as backup  |  P or F12 screenshot  |  M mute  |  Esc quit",
                      ui.W // 2, 540)
 
     def led_frame(self):

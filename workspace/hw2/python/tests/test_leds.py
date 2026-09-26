@@ -80,8 +80,12 @@ class Meter(unittest.TestCase):
             self.assertEqual(word & prev, prev)   # never turns an LED off
             prev = word
 
-    def test_bottom_row_first(self):
-        self.assertEqual(leds.meter(4), leds.row_mask(4) | leds.LED16)
+    def test_bottom_row_first_led16_last(self):
+        self.assertEqual(leds.meter(3), leds.row_mask(4))
+        self.assertEqual(leds.meter(15), 0x7FFF)
+        self.assertEqual(leds.meter(16), 0xFFFF)
+        for n in range(16):
+            self.assertFalse(leds.meter(n) & leds.LED16, n)
 
 
 if __name__ == "__main__":

@@ -72,11 +72,11 @@ def glyph(rows):
     return word
 
 
-# Fill order for meter(): the whole bottom row first (including LED16), then
-# row by row upwards.  16 steps total.
-METER_ORDER = [mask(0, 4), mask(1, 4), mask(2, 4), LED16] + [
+# Fill order for meter(): bottom row first, then row by row upwards, and
+# LED16 last so it stays free for the heartbeat until the meter is full.
+METER_ORDER = [mask(0, 4), mask(1, 4), mask(2, 4)] + [
     mask(c, r) for r in range(ROWS - 2, -1, -1) for c in range(COLS)
-]
+] + [LED16]
 assert len(METER_ORDER) == 16
 
 

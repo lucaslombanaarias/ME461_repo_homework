@@ -1,5 +1,6 @@
 """SerialLink against a pseudo-terminal (Linux/macOS only; skipped elsewhere)."""
 
+import importlib.util
 import os
 import sys
 import time
@@ -9,12 +10,9 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 
 import serial_link  # noqa: E402
 
-try:
+HAVE_PTY = hasattr(os, "openpty") and importlib.util.find_spec("serial") is not None
+if HAVE_PTY:
     import pty
-    import serial  # noqa: F401
-    HAVE_PTY = hasattr(os, "openpty")
-except ImportError:
-    HAVE_PTY = False
 
 
 def wait_for(cond, timeout=2.0):
@@ -70,6 +68,30 @@ class Pty(unittest.TestCase):
         self.assertEqual(self.python_sent(), b"7\r\n")
         self.link.set_leds(7)
         self.assertEqual(self.python_sent(timeout=0.3), b"")
+
+    def test_unchanged_word_is_refreshed_periodically(self):
+        # so a board that resets mid-game gets its LEDs back
+        self.link.set_leds(7)
+        self.assertEqual(self.python_sent(), b"7\r\n")
+        self.link._led_at -= serial_link.RESEND_SECONDS + 0.1
+        self.link.set_leds(7)
+        self.assertEqual(self.python_sent(), b"7\r\n")
+
+    def test_short_press_between_polls_is_latched(self):
+        self.board_says(b"0\r\n")
+        self.assertTrue(wait_for(lambda: self.link.rx_count == 1))
+        self.link.button_word()
+        self.board_says(b"8\r\n0\r\n")          # pressed and released between two polls
+        self.assertTrue(wait_for(lambda: self.link.rx_count == 3))
+        self.assertEqual(self.link.button_word(), 8)   # seen once...
+        self.assertEqual(self.link.button_word(), 0)   # ...then released
+
+    def test_alive_tracks_incoming_lines(self):
+        self.assertTrue(self.link.alive())              # grace period right after opening
+        self.link.last_rx -= serial_link.STALE_SECONDS + 0.1
+        self.assertFalse(self.link.alive())
+        self.board_says(b"1\r\n")
+        self.assertTrue(wait_for(lambda: self.link.alive()))
 
     def test_close_turns_leds_off(self):
         self.link.set_leds(0x00FF)

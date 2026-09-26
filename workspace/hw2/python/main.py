@@ -3,8 +3,8 @@
     python main.py --port COM8          # with the RedBoard
     python main.py --fake               # keyboard only (keys 1-4 = buttons)
 
-Keys always work as a backup for the physical buttons.  F12 saves a
-screenshot next to this file (for Gradescope).  Esc quits.
+Keys always work as a backup for the physical buttons.  P or F12 saves a
+screenshot next to this file (for Gradescope).  M mutes.  Esc quits.
 """
 
 import argparse
@@ -18,18 +18,22 @@ import pygame  # noqa: E402
 
 import buttons  # noqa: E402
 import ui  # noqa: E402
+from audio import Audio, audio  # noqa: E402
 from engine import SceneManager  # noqa: E402
 from ledmirror import draw_led_mirror  # noqa: E402
 from scenes.dialogue import DialogueScene  # noqa: E402
+from scenes.simon import SimonScene  # noqa: E402
 from scenes.title import TitleScene  # noqa: E402
 from serial_link import FakeLink, open_link  # noqa: E402
 from state import GameState  # noqa: E402
-from story import Story  # noqa: E402
+from story import Story, StoryError  # noqa: E402
 
 FPS = 30
 KEY_TO_BUTTON = {pygame.K_1: 1, pygame.K_2: 2, pygame.K_3: 3, pygame.K_4: 4,
                  pygame.K_KP1: 1, pygame.K_KP2: 2, pygame.K_KP3: 3, pygame.K_KP4: 4}
-MINIGAMES = {}          # name -> factory(node, state); Simon Says plugs in here
+SCREENSHOT_KEYS = (pygame.K_F12, pygame.K_p)
+MINIGAMES = {"simon": lambda node, state: SimonScene(node, state)}
+TOAST_MS = 1800
 
 
 def parse_args(argv=None):
@@ -41,6 +45,17 @@ def parse_args(argv=None):
     return ap.parse_args(argv)
 
 
+def load_story(args):
+    """Exit with a one-line message instead of a traceback on a bad story."""
+    try:
+        story = Story.load(args.story) if args.story else Story.load()
+    except StoryError as e:
+        sys.exit(f"story error: {e}")
+    if args.start and args.start not in story.nodes:
+        sys.exit(f"no node called {args.start!r}; options: {', '.join(sorted(story.nodes))}")
+    return story
+
+
 def connect(args):
     """Returns (link, status text).  Falls back to FakeLink with the error shown."""
     if args.fake or not args.port:
@@ -48,7 +63,18 @@ def connect(args):
     try:
         return open_link(args.port), f"board on {args.port}"
     except Exception as e:
-        return FakeLink(), f"could not open {args.port} ({e}); using keys 1-4"
+        print(f"could not open {args.port}: {e}")
+        return FakeLink(), f"no board on {args.port} ({type(e).__name__}); keys 1-4 are the buttons"
+
+
+def link_warning(link):
+    if link.is_fake:
+        return None
+    if not link.connected:
+        return "board disconnected: reconnect the USB cable and restart"
+    if not link.alive():
+        return "no data from the board: wrong COM port? press RESET on the board"
+    return None
 
 
 def save_screenshot(screen):
@@ -63,65 +89,81 @@ def save_screenshot(screen):
 
 def main(argv=None):
     args = parse_args(argv)
-    story = Story.load(args.story) if args.story else Story.load()
+    story = load_story(args)
     link, status = connect(args)
     print(status)
 
-    pygame.init()
-    screen = pygame.display.set_mode((ui.W, ui.H))
-    pygame.display.set_caption("Baud to Love")
-    clock = pygame.time.Clock()
+    try:
+        Audio.pre_init()
+        pygame.init()
+        audio.init()
+        screen = pygame.display.set_mode((ui.W, ui.H))
+        pygame.display.set_caption("Baud to Love")
+        clock = pygame.time.Clock()
 
-    state = GameState()
-    manager = SceneManager(state)
+        state = GameState()
+        manager = SceneManager(state)
 
-    def make_dialogue():
-        return DialogueScene(story, minigames=MINIGAMES, restart=restart)
+        def make_dialogue():
+            return DialogueScene(story, minigames=MINIGAMES, restart=restart)
 
-    def restart():
-        state.reset()
-        manager.replace(TitleScene(make_dialogue))
+        def restart():
+            state.reset()
+            manager.replace(TitleScene(make_dialogue))
 
-    if args.start:
-        manager.push(DialogueScene(story, minigames=MINIGAMES, restart=restart, start=args.start))
-    else:
-        manager.push(TitleScene(make_dialogue))
+        if args.start:
+            manager.push(DialogueScene(story, minigames=MINIGAMES, restart=restart, start=args.start))
+        else:
+            manager.push(TitleScene(make_dialogue))
 
-    events = buttons.ButtonEvents()
-    keys_held = [False] * 4
-    running = True
-    while running and manager.current and not manager.quit_requested:
-        dt = clock.tick(FPS) / 1000.0
-        for ev in pygame.event.get():
-            if ev.type == pygame.QUIT:
-                running = False
-            elif ev.type in (pygame.KEYDOWN, pygame.KEYUP):
-                down = ev.type == pygame.KEYDOWN
-                if ev.key in KEY_TO_BUTTON:
-                    keys_held[KEY_TO_BUTTON[ev.key] - 1] = down
-                elif down and ev.key == pygame.K_ESCAPE:
+        events = buttons.ButtonEvents()
+        keys_held = [False] * 4
+        toast = None                          # (text, expires_at_ms)
+        running = True
+        while running and manager.current and not manager.quit_requested:
+            dt = clock.tick(FPS) / 1000.0
+            for ev in pygame.event.get():
+                if ev.type == pygame.QUIT:
                     running = False
-                elif down and ev.key == pygame.K_F12:
-                    save_screenshot(screen)
+                elif ev.type in (pygame.KEYDOWN, pygame.KEYUP):
+                    down = ev.type == pygame.KEYDOWN
+                    if ev.key in KEY_TO_BUTTON:
+                        keys_held[KEY_TO_BUTTON[ev.key] - 1] = down
+                    elif down and ev.key == pygame.K_ESCAPE:
+                        running = False
+                    elif down and ev.key in SCREENSHOT_KEYS:
+                        toast = ("saved " + os.path.basename(save_screenshot(screen)),
+                                 pygame.time.get_ticks() + TOAST_MS)
+                    elif down and ev.key == pygame.K_m:
+                        toast = ("muted" if audio.toggle_mute() else "sound on", pygame.time.get_ticks() + TOAST_MS)
+                elif ev.type == pygame.WINDOWFOCUSLOST:
+                    keys_held = [False] * 4   # never leave a key "held" after alt-tab
 
-        raw = link.button_word() | buttons.pack(keys_held)
-        for k in events.poll(raw):
-            manager.on_button(k)
-        manager.held = list(events.held)
-        manager.update(dt)
+            raw = link.button_word() | buttons.pack(keys_held)
+            for k in events.poll(raw):
+                manager.on_button(k)
+            manager.held = list(events.held)
+            manager.update(dt)
 
-        manager.draw(screen)
-        frame = manager.led_frame()
-        link.set_leds(frame)
-        draw_led_mirror(screen, frame, 790, 88, size=22, gap=10)
-        screen.blit(ui.font(12, mono=True).render("board LEDs (live)", True, ui.DIM), (766, 258))
-        screen.blit(ui.font(12, mono=True).render(status, True, ui.DIM), (40, 44))
-        if not link.connected:
-            screen.blit(ui.font(12, mono=True).render("board disconnected", True, ui.ACCENT), (40, 58))
-        pygame.display.flip()
-
-    link.close()
-    pygame.quit()
+            manager.draw(screen)
+            frame = manager.led_frame()
+            link.set_leds(frame)
+            draw_led_mirror(screen, frame, ui.MIRROR_RECT.x + 24, ui.MIRROR_RECT.y, size=22, gap=10)
+            screen.blit(ui.font(12, mono=True).render("board LEDs (live)", True, ui.DIM),
+                        (ui.MIRROR_RECT.x, ui.MIRROR_RECT.bottom - 20))
+            screen.blit(ui.font(12, mono=True).render(status, True, ui.DIM), (40, 44))
+            warning = link_warning(link)
+            if warning:
+                screen.blit(ui.font(12, mono=True).render(warning, True, ui.ACCENT), (40, 58))
+            if toast and pygame.time.get_ticks() < toast[1]:
+                img = ui.font(14, mono=True).render(toast[0], True, ui.ACCENT)
+                screen.blit(img, img.get_rect(topright=(ui.W - 40, 44)))
+            pygame.display.flip()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        link.close()                          # leaves the board dark, frees the COM port
+        pygame.quit()
 
 
 if __name__ == "__main__":

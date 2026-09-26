@@ -3,12 +3,14 @@ screenshots without a display.
 
     SDL_VIDEODRIVER=dummy python tools/playthrough.py
 
-Posts keyboard events on a timer: title -> boot -> flirt -> sync -> minigame
-stub (win) -> win1 -> good ending -> restart, saving a screenshot at each
-interesting point (screenshot_N.png next to main.py), then quits.
+Posts keyboard events on a timer: title -> boot -> flirt -> sync -> Simon
+Says (played for real, with a seeded pattern) -> win1 -> good ending ->
+restart, saving a screenshot at each interesting point (screenshot_N.png next
+to main.py), then quits.
 """
 
 import os
+import random
 import sys
 import threading
 import time
@@ -20,6 +22,13 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import pygame  # noqa: E402
 
 import main  # noqa: E402
+from scenes import simon  # noqa: E402
+from scenes.simon import SimonScene  # noqa: E402
+
+SEED = 7
+ROUNDS = 5
+KEYS = {1: pygame.K_1, 2: pygame.K_2, 3: pygame.K_3, 4: pygame.K_4}
+failed = []
 
 
 def key(k, hold=0.12):
@@ -29,24 +38,54 @@ def key(k, hold=0.12):
     time.sleep(0.15)
 
 
+def show_time(round_no):
+    on = max(simon.ON_MIN, simon.ON_START - simon.ON_STEP * (round_no - 1))
+    return round_no * (on + simon.GAP)
+
+
+def play_simon():
+    seq = []
+    rng = random.Random(SEED)                # same seed as the scene: same pattern
+    for _ in range(ROUNDS):
+        seq.append(rng.randint(1, 4))
+    time.sleep(0.6)
+    key(pygame.K_1)                          # leave the intro
+    for r in range(1, ROUNDS + 1):
+        time.sleep(show_time(r) + 0.45)      # wait out the "watch" phase
+        if r == 2:
+            key(pygame.K_F12)                # screenshot mid-game
+        for k in seq[:r]:
+            key(KEYS[k])
+        time.sleep(simon.ROUND_OK_TIME + 0.15)
+
+
 def driver():
-    time.sleep(0.8); key(pygame.K_F12)      # 1 title
-    key(pygame.K_1)                          # title -> boot
-    time.sleep(0.5); key(pygame.K_F12)      # 2 mid-typewriter
-    key(pygame.K_1); key(pygame.K_F12)      # 3 boot with choices
-    key(pygame.K_3)                          # flirt (+2)
-    time.sleep(0.2); key(pygame.K_F12)      # 4 meter flash
-    key(pygame.K_1); key(pygame.K_2)         # skip, "Gorgeous" -> sync (+2)
-    key(pygame.K_1); key(pygame.K_1)         # skip, "Bring it" -> minigame stub
-    time.sleep(0.4); key(pygame.K_F12)      # 5 stub
-    key(pygame.K_1)                          # stub: win -> win1 (+3)
-    key(pygame.K_1); key(pygame.K_3)         # skip, backpack -> end_good (+2)
-    time.sleep(1.2); key(pygame.K_F12)      # 6 ending
-    key(pygame.K_1)                          # restart -> title
-    time.sleep(0.5); key(pygame.K_ESCAPE)
+    try:
+        time.sleep(0.8); key(pygame.K_F12)      # 1 title
+        key(pygame.K_1)                          # title -> boot
+        time.sleep(0.5); key(pygame.K_F12)      # 2 mid-typewriter
+        key(pygame.K_1); key(pygame.K_F12)      # 3 boot with choices
+        key(pygame.K_3)                          # flirt (+2)
+        time.sleep(0.2); key(pygame.K_F12)      # 4 meter flash
+        key(pygame.K_1); key(pygame.K_2)         # skip, "Gorgeous" -> sync (+2)
+        key(pygame.K_1); key(pygame.K_1)         # skip, "Bring it" -> Simon intro
+        time.sleep(0.3); key(pygame.K_F12)      # 5 Simon intro
+        play_simon()                             # 6 screenshot during round 2; win (+3)
+        time.sleep(1.4); key(pygame.K_F12)      # 7 win1
+        key(pygame.K_1); key(pygame.K_3)         # skip, backpack (+2) -> good ending after the flash
+        time.sleep(2.2); key(pygame.K_F12)      # 8 ending
+        key(pygame.K_1)                          # restart -> title
+        time.sleep(0.5)
+    except Exception as e:                       # noqa: BLE001
+        failed.append(e)
+    finally:
+        key(pygame.K_ESCAPE)
 
 
 if __name__ == "__main__":
+    main.MINIGAMES["simon"] = lambda node, state: SimonScene(node, state, rng=random.Random(SEED))
     threading.Thread(target=driver, daemon=True).start()
     main.main(["--fake"])
+    if failed:
+        raise SystemExit(f"driver failed: {failed[0]}")
     print("playthrough OK")

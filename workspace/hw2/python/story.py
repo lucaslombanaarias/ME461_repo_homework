@@ -6,7 +6,8 @@ Node kinds (a node is exactly one of these):
   continue  {"text": ..., "next": "<node id>"}            any button advances
   minigame  {"minigame": "simon", "intro"?: ..., "rounds"?: n,
              "on_win": {"next", "affection"?}, "on_lose": {"next", "affection"?}}
-  ending    {"ending": "good"|"neutral"|"bad", "title": ..., "text": ...}
+  ending    {"ending": "good"|"neutral"|"bad", "title": ..., "text": ...,
+             "min_affection"?: n, "else"?: "<node id>"}   below n, go to else instead
 
 dialogue/continue nodes may also carry "speaker" (default RED), "face"
 (portrait name) and "mood" (LED glyph name from leds.GLYPHS).
@@ -29,8 +30,21 @@ class StoryError(ValueError):
     pass
 
 
+def _no_duplicate_keys(pairs):
+    """json object hook: a repeated key (e.g. two nodes with the same id)
+    would silently keep only the last one."""
+    out = {}
+    for key, value in pairs:
+        if key in out:
+            raise StoryError(f"duplicate key {key!r}")
+        out[key] = value
+    return out
+
+
 class Story:
     def __init__(self, data):
+        if not isinstance(data, dict):
+            raise StoryError("story must be a JSON object with start and nodes")
         self.meta = data.get("meta", {})
         self.start = data.get("start")
         self.nodes = data.get("nodes")
@@ -38,8 +52,13 @@ class Story:
 
     @classmethod
     def load(cls, path=DEFAULT_PATH):
-        with open(path, encoding="utf-8") as f:
-            return cls(json.load(f))
+        try:
+            with open(path, encoding="utf-8-sig") as f:       # -sig: tolerate a Notepad BOM
+                return cls(json.load(f, object_pairs_hook=_no_duplicate_keys))
+        except OSError as e:
+            raise StoryError(f"cannot read {path}: {e}") from None
+        except json.JSONDecodeError as e:
+            raise StoryError(f"{path} is not valid JSON: {e}") from None
 
     def node(self, node_id):
         try:
@@ -69,7 +88,7 @@ class Story:
             return [node["next"]]
         if kind == "minigame":
             return [node["on_win"]["next"], node["on_lose"]["next"]]
-        return []
+        return [node["else"]] if "else" in node else []
 
     def unreachable(self):
         seen = set()
@@ -99,6 +118,29 @@ class Story:
             for target in self.links(node):
                 if target not in self.nodes:
                     raise StoryError(f"node {nid!r} points to missing node {target!r}")
+
+        # A "requires" flag that no choice ever sets would lock a button forever.
+        settable = set()
+        for node in self.nodes.values():
+            for c in node.get("choices", []):
+                settable.update(c.get("sets", []))
+        for nid, node in self.nodes.items():
+            for i, c in enumerate(node.get("choices", []), 1):
+                if "requires" in c and c["requires"] not in settable:
+                    raise StoryError(f"node {nid!r} choice {i}: requires {c['requires']!r} but no choice sets it")
+
+        # Affection-gated endings must fall through to an ending eventually.
+        for nid, node in self.nodes.items():
+            if self.kind(node) != "ending":
+                continue
+            seen, cur = {nid}, nid
+            while "else" in self.nodes[cur]:
+                cur = self.nodes[cur]["else"]
+                if self.kind(self.nodes[cur]) != "ending":
+                    raise StoryError(f"node {nid!r}: \"else\" must point to another ending, not {cur!r}")
+                if cur in seen:
+                    raise StoryError(f"node {nid!r}: \"else\" chain loops")
+                seen.add(cur)
 
     def _validate_node(self, node):
         if not isinstance(node, dict):
@@ -145,6 +187,14 @@ class Story:
             for key in ("title", "text"):
                 if not isinstance(node.get(key), str):
                     raise StoryError(f'needs "{key}"')
+            if "min_affection" in node:
+                m = node["min_affection"]
+                if isinstance(m, bool) or not isinstance(m, int) or not 0 <= m <= 16:
+                    raise StoryError('"min_affection" must be an integer 0..16')
+                if not isinstance(node.get("else"), str):
+                    raise StoryError('"min_affection" needs an "else" ending to fall back to')
+            elif "else" in node:
+                raise StoryError('"else" only makes sense together with "min_affection"')
 
     def _validate_choice(self, c):
         if not isinstance(c, dict):

@@ -23,7 +23,9 @@ ROUND_OK_TIME = 0.9
 FAIL_TIME = 1.5
 INTRO_LOCK = 0.3                               # ignore the press that opened the scene
 
-PAD_RECTS = [(70, 250, 190, 110), (290, 250, 190, 110), (510, 250, 190, 110), (730, 250, 190, 110)]
+# Kept left of ui.MIRROR_RECT (x >= 766) and below its label (y < 280).
+INTRO_RECT = (40, 130, 700, 230)
+PAD_RECTS = [(40, 290, 165, 100), (217, 290, 165, 100), (394, 290, 165, 100), (571, 290, 165, 100)]
 PIPS = [leds.mask(0, 4), leds.mask(1, 4), leds.mask(2, 4), leds.LED16]
 
 
@@ -153,12 +155,14 @@ class SimonScene(Scene):
         ui.draw_background(screen)
         ui.draw_header(screen, "Baud to Love", "minigame: simon says")
         if self.phase == "intro":
-            ui.draw_panel(screen, (120, 130, 720, 230))
-            y = 150 + ui.draw_text(screen, self.node.get("intro", ""), ui.font(22), ui.TEXT, 144, 150, width=672)
+            x, y0, w, h = INTRO_RECT
+            ui.draw_panel(screen, INTRO_RECT)
+            y = y0 + 20 + ui.draw_text(screen, self.node.get("intro", ""), ui.font(22), ui.TEXT,
+                                       x + 24, y0 + 20, width=w - 48, max_lines=3)
             rules = (f"RED lights a row of LEDs on the board. Press the button with the same number.\n"
                      f"Each round adds one step. Survive {self.target} rounds to win.")
-            ui.draw_text(screen, rules, ui.font(18), ui.DIM, 144, y + 10, width=672)
-            ui.draw_hint(screen, "press any button when ready", ui.W // 2, 420, self.t)
+            ui.draw_text(screen, rules, ui.font(18), ui.DIM, x + 24, y + 10, width=w - 48, max_lines=3)
+            ui.draw_hint(screen, "press any button when ready", x + w // 2, y0 + h + 30, self.t)
             return
 
         if self.phase == "show":
@@ -181,5 +185,5 @@ class SimonScene(Scene):
             ui.draw_choice_card(screen, rect, i + 1, f"row {i + 1}", held=lit or held[i])
         pips = f"progress: {self.completed}/{self.target}"
         img = ui.font(16, mono=True).render(pips, True, ui.DIM)
-        screen.blit(img, img.get_rect(center=(ui.W // 2, 400)))
+        screen.blit(img, img.get_rect(center=(ui.W // 2, 430)))
         ui.draw_hint(screen, "buttons 1-4 = rows top to bottom on the board", ui.W // 2, 540)

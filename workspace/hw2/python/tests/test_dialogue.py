@@ -13,6 +13,7 @@ import pygame  # noqa: E402
 import leds  # noqa: E402
 import ui  # noqa: E402
 from engine import SceneManager  # noqa: E402
+from scenes import dialogue  # noqa: E402
 from scenes.dialogue import DialogueScene, MinigameStub  # noqa: E402
 from scenes.ending import EndingScene  # noqa: E402
 from scenes.title import TitleScene  # noqa: E402
@@ -30,16 +31,22 @@ STORY = Story({
         "c": {"mood": "sleepy", "text": "continue", "next": "a"},
         "g": {"minigame": "simon", "intro": "go",
               "on_win": {"next": "end", "affection": 3}, "on_lose": {"next": "c", "affection": -2}},
-        "end": {"ending": "good", "title": "T", "text": "bye"},
+        "gated": {"text": "pick", "choices": [{"label": "1", "next": "end_hi", "affection": 6},
+                                             {"label": "2", "next": "end_hi"},
+                                             {"label": "3", "next": "end_hi", "affection": -1},
+                                             {"label": "4", "next": "end_hi", "affection": -6}]},
+        "end_hi": {"ending": "good", "title": "G", "text": "good", "min_affection": 10, "else": "end_mid"},
+        "end_mid": {"ending": "neutral", "title": "N", "text": "meh", "min_affection": 4, "else": "end"},
+        "end": {"ending": "bad", "title": "T", "text": "bye"},
     },
 })
 
 
-def make(start=None):
+def make(start=None, restart=True):
     state = GameState()
     manager = SceneManager(state)
     ended = []
-    scene = DialogueScene(STORY, restart=lambda: ended.append(True), start=start)
+    scene = DialogueScene(STORY, restart=(lambda: ended.append(True)) if restart else None, start=start)
     manager.push(scene)
     return manager, scene, state, ended
 
@@ -60,6 +67,14 @@ class Flow(unittest.TestCase):
         m.on_button(1)
         self.assertTrue(s.text_done)
         self.assertEqual(s.node_id, "a")            # did not pick a choice
+
+    def test_typewriter_reveals_at_its_rate(self):
+        m, s, st, _ = make()
+        s.update(0.1)
+        self.assertEqual(int(s.shown), int(dialogue.TYPE_CPS * 0.1))
+        self.assertFalse(s.text_done)
+        s.update(len(s.text) / dialogue.TYPE_CPS)
+        self.assertTrue(s.text_done)
 
     def test_choice_applies_affection_flags_and_moves(self):
         m, s, st, _ = make()
@@ -107,9 +122,64 @@ class Flow(unittest.TestCase):
         finish_text(s)
         m.on_button(4)                     # -> minigame again
         m.current.update(1.0)
-        m.on_button(1)                     # win
+        m.on_button(3)                     # win (button 3 also wins)
         self.assertEqual(st.affection, 7)
-        self.assertIsInstance(m.current, EndingScene)
+        self.assertIs(m.current, s)        # the +3 flash plays out first...
+        self.assertIsNotNone(s.pending)
+        s.update(dialogue.METER_FLASH + 0.05)
+        self.assertIsInstance(m.current, EndingScene)   # ...then the ending
+
+    def test_stub_ignores_early_press(self):
+        m, s, st, _ = make()
+        finish_text(s)
+        m.on_button(4)
+        stub = m.current
+        m.on_button(1)
+        stub.update(0.29)
+        m.on_button(1)
+        self.assertIs(m.current, stub)
+        stub.update(0.02)
+        m.on_button(1)
+        self.assertIsNot(m.current, stub)
+
+    def test_transition_waits_for_meter_flash(self):
+        m, s, st, _ = make()
+        finish_text(s)
+        s.on_button(1)                     # +2 -> c (a continue node: no wait)
+        self.assertEqual(s.node_id, "c")
+        self.assertIsNone(s.pending)
+        finish_text(s)
+        s.on_button(1)                     # -> a
+        finish_text(s)
+        s.on_button(2)                     # -1 -> c, again immediate
+        finish_text(s)
+        s.on_button(1)                     # -> a
+        finish_text(s)
+        st.flags.add("seen")
+        choice = s.node["choices"][2]
+        choice["affection"] = 1
+        try:
+            s.on_button(3)                 # +1 then ending: must wait for the flash
+            self.assertIs(m.current, s)
+            self.assertEqual(s.led_frame(), leds.meter(st.affection))
+            s.on_button(1)                 # presses are ignored while pending
+            self.assertIs(m.current, s)
+            s.update(dialogue.METER_FLASH / 2)
+            self.assertIs(m.current, s)
+            s.update(dialogue.METER_FLASH / 2 + 0.01)
+            self.assertIsInstance(m.current, EndingScene)
+        finally:
+            del choice["affection"]
+
+    def test_affection_gated_endings(self):
+        # start 6: +6 -> 12 good; 6 -> neutral; -1 -> 5 neutral; -6 -> 0 bad
+        for button, expected in ((1, "G"), (2, "N"), (3, "N"), (4, "T")):
+            m, s, st, _ = make(start="gated")
+            finish_text(s)
+            m.on_button(button)
+            s.update(dialogue.METER_FLASH + 0.05)
+            self.assertIsInstance(m.current, EndingScene, button)
+            self.assertEqual(m.current.node["title"], expected, button)
 
     def test_ending_calls_restart(self):
         m, s, st, ended = make()
@@ -119,9 +189,46 @@ class Flow(unittest.TestCase):
         m.on_button(3)                     # locked choice now open -> end
         ending = m.current
         self.assertIsInstance(ending, EndingScene)
-        ending.update(2.0)
+        m.on_button(1)                     # too early: ignored
+        ending.update(1.0)
+        m.on_button(1)                     # exactly 1.0 s: still ignored
+        self.assertEqual(ended, [])
+        ending.update(0.01)
         m.on_button(1)
         self.assertEqual(ended, [True])
+
+    def test_ending_without_restart_quits(self):
+        m, s, st, _ = make(start="c", restart=False)
+        finish_text(s)
+        m.on_button(1); finish_text(s)     # -> a
+        st.flags.add("seen")
+        m.on_button(3)                     # -> end
+        self.assertIsInstance(m.current, EndingScene)
+        m.current.update(1.5)
+        m.on_button(1)
+        self.assertTrue(m.quit_requested)
+
+    def test_title_ignores_early_press(self):
+        m = SceneManager(GameState())
+        title = TitleScene(lambda: DialogueScene(STORY))
+        m.push(title)
+        m.on_button(1)
+        m.update(0.3)
+        m.on_button(1)
+        self.assertIs(m.current, title)
+        m.update(0.01)
+        m.on_button(1)
+        self.assertIsInstance(m.current, DialogueScene)
+
+    def test_fresh_dialogue_does_not_resume_at_ending(self):
+        m, s, st, _ = make(start="c")
+        finish_text(s)
+        m.on_button(1); finish_text(s)     # -> a
+        st.flags.add("seen")
+        m.on_button(3)                     # -> end
+        self.assertEqual(st.node_id, "a")  # endings are not resumable points
+        m.replace(DialogueScene(STORY))
+        self.assertEqual(m.current.node_id, "a")
 
     def test_led_meter_flash_then_mood(self):
         m, s, st, _ = make()
@@ -152,7 +259,10 @@ class Flow(unittest.TestCase):
         m.on_button(4)                     # stub
         m.draw(self.screen)
         m.current.update(1.0)
-        m.on_button(1)                     # ending
+        m.on_button(1)                     # win -> pending ending
+        m.draw(self.screen)
+        m.update(dialogue.METER_FLASH + 0.05)
+        self.assertIsInstance(m.current, EndingScene)
         m.draw(self.screen)
         title = TitleScene(lambda: DialogueScene(STORY))
         m.replace(title)
