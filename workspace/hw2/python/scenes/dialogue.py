@@ -18,7 +18,7 @@ HIGH_AFFECTION = 12     # LED16 heartbeat from here up
 DEFAULT_SPEAKER = "RED"
 
 # Layout (everything stays left of ui.MIRROR_RECT or below it)
-PORTRAIT_RECT = (60, 80, 172, 220)      # 3:4, the character's shape
+PORTRAIT_RECT = (60, 80, 220, 220)
 NAME_RECT = (40, 308, 160, 30)
 TEXT_RECT = (40, 342, 880, 136)
 TEXT_POS = (58, 354)

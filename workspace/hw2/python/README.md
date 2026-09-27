@@ -41,7 +41,6 @@ python main.py --fake --start sync       # jump to a story node while writing
 | `P` or `F12` | save `screenshot_N.png` next to `main.py` (for Gradescope) |
 | `M` | mute everything |
 | `N` | music off/on (sound effects stay) |
-| `B` | on the title screen: switch RED's look (guy / girl) |
 | `Esc` | quit (LEDs are switched off and the port released) |
 
 While RED is typing, any button skips to the full line. Then buttons 1–4 pick
@@ -83,22 +82,17 @@ laptop; the board's buzzer is not reachable through the HW2 firmware. To
 replace a sound, drop `data/assets/sfx/<name>.wav` or
 `data/assets/music/<track>.ogg` (names in `audio.py`).
 
-### RED's character
+### RED's face
 
-The board photo (`data/assets/board.png`) is the head on an anime-style
-body sprite (`data/assets/body_guy.png`, `body_girl.png`; the sprite's own
-head is blank and the board covers it). Pick a look on the title screen with
-`B`, or start with `--look guy` / `--look girl`. Without a sprite file a
-simple drawn body is used. The expression is drawn over the board; if the
-eyes/mouth land in the wrong place on a new photo, adjust
+The board photo (`data/assets/board.png`) is RED; the expression is drawn
+over it. If the eyes/mouth land in the wrong place on a new photo, adjust
 `data/assets/board_face.json`:
 
 ```json
 {"eye_l": [0.40, 0.44], "eye_r": [0.60, 0.44], "mouth": [0.50, 0.66], "scale": 0.85}
 ```
 
-(fractions of the head width/height). Without a photo a drawn PCB is used as
-the head.
+(fractions of the image width/height). Without a photo a drawn PCB is used.
 
 ## Writing story
 

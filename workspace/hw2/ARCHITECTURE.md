@@ -359,7 +359,7 @@ what the LEDs do (`"heartbeat": true` on `win1`/`sync`).
 - ✅ Audio from the laptop, not the buzzer
 - ✅ RED's voice: dry, sarcastic tsundere; jealous of the ESP32
 - ✅ Title: "Baud to Love"
-- ✅ Portraits: photo of the real board with expression overlays
+- ✅ Portrait: photo of the real board with expression overlays (no body)
 
 ## 6. Open questions
 

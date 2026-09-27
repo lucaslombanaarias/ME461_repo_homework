@@ -28,12 +28,8 @@
   @media (max-width: 560px) { .stage { grid-template-columns: 1fr; } }
 
   .portrait { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
-  canvas#face { width: 210px; height: 280px; max-width: 100%; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); }
-  .lookrow { display: flex; gap: 18px; align-items: flex-end; justify-content: center; flex-wrap: wrap; }
-  .look { display: flex; flex-direction: column; gap: 6px; font-family: var(--mono); font-size: 13px; color: var(--dim); padding-bottom: 8px; }
-  .look button { font: inherit; color: var(--text); background: var(--card); border: 2px solid var(--line-soft); border-radius: 6px; padding: 6px 14px; cursor: pointer; }
-  .look button.on { border-color: var(--accent); background: var(--card-held); }
-  .look button:focus-visible { outline: 2px solid var(--accent); }
+  canvas#face { width: 200px; height: 200px; max-width: 100%; border-radius: 14px; border: 2px solid var(--line); background: var(--panel); }
+  .lookrow { display: flex; justify-content: center; }
   .scene-text { flex: 1; min-width: 0; }
   .headline { font-size: clamp(26px, 5vw, 40px); color: var(--accent); margin: 0 0 6px; text-wrap: balance; }
   .headline.dim { color: var(--dim); }
@@ -112,7 +108,6 @@
 <script>
 const STORY = __STORY__;
 const PHOTO = "__PHOTO__";
-const SPRITES = {a: "__BODY_GUY__", b: "__BODY_GIRL__"};   // a = guy, b = girl
 const FACE = {eye_l: [0.40, 0.44], eye_r: [0.60, 0.44], mouth: [0.50, 0.66], scale: 0.85};
 
 // ---------------- LEDs (same bit layout as the firmware: bit n-1 = LED n) ----------------
@@ -260,81 +255,15 @@ function setScene(html) { const sc = $("scene"); sc.dataset.scene = ""; sc.inner
 function setText(text) { $("textbox").textContent = text; }
 function showFlash(kind) { const f = $("flash"); if (!kind) { f.hidden = true; return; } f.hidden = false; f.className = "flash " + kind; f.textContent = {up: "sync +", down: "sync -", nope: "(not yet)"}[kind]; }
 
-// ---------------- portrait: board photo as the head on a drawn body ----------------
-// Drawn in a 240x320 box (2x canvas). Head = the board photo at HEAD; body is flat anime-style vector art.
-const CW = 240, CH = 320;
-const HEAD_DRAWN = {x: 45, y: 14, w: 150, h: 150}, HEAD_SPRITE = {x: 56, y: 2, w: 128, h: 128};
-const SPRITE_POS = [-36, 0, 312, 418];   // sprite scaled and shifted so the bust fills the box
-const sprites = {};
-for (const k in SPRITES) { if (SPRITES[k]) { const im = new Image(); im.onload = () => { im.ready = true; }; im.src = SPRITES[k]; sprites[k] = im; } }
-let HEAD = HEAD_DRAWN;
-const faceCanvas = document.createElement("canvas"); faceCanvas.id = "face"; faceCanvas.width = CW * 2; faceCanvas.height = CH * 2;
+// ---------------- portrait: the board photo with an expression drawn on it ----------------
+const faceCanvas = document.createElement("canvas"); faceCanvas.id = "face"; faceCanvas.width = 400; faceCanvas.height = 400;
 const photo = new Image(); let photoReady = false; photo.onload = () => { photoReady = true; }; photo.src = PHOTO;
-const BODIES = {
-  a: {name: "hoodie", hair: "#2a1c16", shirt: "#2c3242", shirt2: "#232838", coat: "#ece5da", coat2: "#d9d0c3", line: "#1a0f12"},
-  b: {name: "blouse", hair: "#1f1b2b", shirt: "#5f9096", shirt2: "#4c767b", coat: "#ece5da", coat2: "#d9d0c3", line: "#1a0f12"},
-};
-let body = "a";
-try { if (localStorage.getItem("baud-body") in BODIES) body = localStorage.getItem("baud-body"); } catch (e) {}
-function setBody(b) { body = b; try { localStorage.setItem("baud-body", b); } catch (e) {} }
-
-function poly(g, pts, fill, line, width) {
-  g.beginPath(); g.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]); g.closePath();
-  if (fill) { g.fillStyle = fill; g.fill(); }
-  if (line) { g.strokeStyle = line; g.lineWidth = width || 2; g.lineJoin = "round"; g.stroke(); }
-}
-function drawBodyBack(g, B) {
-  const hx = HEAD.x, hy = HEAD.y, hw = HEAD.w;
-  if (body === "a") {
-    // short spiky hair peeking over the top of the board, hood behind the shoulders
-    poly(g, [[hx + 6, hy + 40], [hx + 10, hy + 6], [hx + 26, hy - 14], [hx + 40, hy + 4], [hx + 58, hy - 20], [hx + 74, hy + 2],
-             [hx + 92, hy - 18], [hx + 108, hy + 4], [hx + 126, hy - 12], [hx + 140, hy + 8], [hx + hw - 6, hy + 40]], B.hair, B.line, 2);
-    g.beginPath(); g.ellipse(120, 196, 74, 30, 0, Math.PI, 2 * Math.PI); g.fillStyle = B.shirt2; g.fill(); g.strokeStyle = B.line; g.lineWidth = 2; g.stroke();
-  } else {
-    // long hair falling behind the board down to the shoulders, with a soft crown
-    poly(g, [[hx - 4, hy + 60], [hx + 2, hy + 14], [hx + 22, hy - 12], [hx + 52, hy - 22], [hx + 75, hy - 26], [hx + 98, hy - 22],
-             [hx + 128, hy - 12], [hx + 148, hy + 14], [hx + hw + 4, hy + 60], [hx + hw + 14, hy + 130], [hx + hw + 22, hy + 200],
-             [hx + hw + 4, hy + 214], [hx + hw - 16, hy + 170], [hx + hw - 20, hy + 120], [hx + 20, hy + 120], [hx + 16, hy + 170],
-             [hx - 4, hy + 214], [hx - 22, hy + 200], [hx - 14, hy + 130]], B.hair, B.line, 2);
-    g.save(); g.translate(hx + 132, hy + 46); g.rotate(-0.5); poly(g, [[-14, -4], [14, -4], [14, 4], [-14, 4]], "#ff5648", B.line, 1.5); g.restore();
-  }
-}
-function drawBodyFront(g, B) {
-  // neck: a ribbon cable
-  poly(g, [[106, 158], [134, 158], [136, 186], [104, 186]], "#8d939f", B.line, 2);
-  g.strokeStyle = "#5c616b"; g.lineWidth = 1.5; for (let i = 0; i < 5; i++) { g.beginPath(); g.moveTo(110 + i * 5, 160); g.lineTo(110 + i * 5, 184); g.stroke(); }
-  // shirt / hoodie / blouse under the coat
-  poly(g, [[62, 200], [104, 182], [120, 196], [136, 182], [178, 200], [188, 320], [52, 320]], B.shirt, B.line, 2);
-  if (body === "a") {
-    g.strokeStyle = "#c9ccd4"; g.lineWidth = 2; for (const x of [112, 128]) { g.beginPath(); g.moveTo(x, 196); g.lineTo(x + (x < 120 ? -4 : 4), 250); g.stroke(); }
-  } else {
-    poly(g, [[104, 182], [120, 198], [136, 182], [142, 194], [120, 214], [98, 194]], "#f3efe8", B.line, 1.5);   // collar
-    g.strokeStyle = "#2b2b33"; g.lineWidth = 2; g.beginPath(); g.moveTo(96, 198); g.lineTo(112, 262); g.moveTo(144, 198); g.lineTo(128, 262); g.stroke();   // lanyard
-    poly(g, [[106, 258], [134, 258], [134, 296], [106, 296]], "#f3efe8", B.line, 1.5); poly(g, [[106, 258], [134, 258], [134, 268], [106, 268]], "#ff5648", null);
-    g.fillStyle = "#2b2b33"; g.font = "bold 7px sans-serif"; g.textAlign = "center"; g.fillText("ME 461", 120, 283); g.fillText("LAB", 120, 291);
-  }
-  // open lab coat: two halves with lapels
-  poly(g, [[62, 200], [98, 186], [92, 320], [22, 320], [30, 236]], B.coat, B.line, 2);
-  poly(g, [[178, 200], [142, 186], [148, 320], [218, 320], [210, 236]], B.coat, B.line, 2);
-  poly(g, [[98, 186], [110, 214], [92, 250], [86, 214]], B.coat2, B.line, 1.5);
-  poly(g, [[142, 186], [130, 214], [148, 250], [154, 214]], B.coat2, B.line, 1.5);
-  g.fillStyle = "#2b2b33"; g.beginPath(); g.arc(46, 262, 2.2, 0, Math.PI * 2); g.fill();   // a pen in the pocket
-  poly(g, [[40, 256], [66, 256], [66, 286], [40, 286]], null, B.line, 1.5);
-  poly(g, [[44, 246], [49, 246], [49, 262], [44, 262]], "#3a6db0", B.line, 1);
-}
 function drawFace(face, t) {
-  const g = faceCanvas.getContext("2d"), B = BODIES[body];
-  g.setTransform(2, 0, 0, 2, 0, 0); g.clearRect(0, 0, CW, CH);
-  const sprite = sprites[body];
-  if (sprite && sprite.ready) { HEAD = HEAD_SPRITE; g.drawImage(sprite, ...SPRITE_POS); }
-  else { HEAD = HEAD_DRAWN; drawBodyBack(g, B); drawBodyFront(g, B); }
-  // head: the board photo with rounded corners
-  g.save(); g.beginPath(); g.roundRect(HEAD.x, HEAD.y, HEAD.w, HEAD.h, 10); g.clip();
-  if (photoReady) g.drawImage(photo, HEAD.x, HEAD.y, HEAD.w, HEAD.h); else { g.fillStyle = "#70161c"; g.fillRect(HEAD.x, HEAD.y, HEAD.w, HEAD.h); }
-  g.restore(); g.strokeStyle = B.line; g.lineWidth = 2; g.beginPath(); g.roundRect(HEAD.x, HEAD.y, HEAD.w, HEAD.h, 10); g.stroke();
-  // expression, anchored to the head
-  const W = HEAD.w, s = W / 240 * FACE.scale, SILK = "#dfd2c8", OUT = "#150a0c", ACC = "#ff5648";
-  const P = f => [HEAD.x + f[0] * W, HEAD.y + f[1] * W];
+  const g = faceCanvas.getContext("2d"), W = faceCanvas.width;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, W);
+  if (photoReady) g.drawImage(photo, 0, 0, W, W); else { g.fillStyle = "#70161c"; g.fillRect(0, 0, W, W); }
+  const s = W / 240 * FACE.scale, SILK = "#dfd2c8", OUT = "#150a0c", ACC = "#ff5648";
+  const P = f => [f[0] * W, f[1] * W];
   const eyeL = P(FACE.eye_l), eyeR = P(FACE.eye_r), mouth = P(FACE.mouth);
   const blink = (t % 4) > 3.85, stroke = 4 * s;
   const passes = [[OUT, 3], [SILK, 0]];
@@ -382,14 +311,9 @@ function TitleScene() {
     const sc = $("scene");
     if (sc.dataset.scene !== "title") {
       sc.dataset.scene = "title";
-      sc.innerHTML = `<div class="title"><h1>Baud to Love</h1><p>a dating sim for one (1) RedBoard</p></div>
-        <div class="lookrow"><div class="portrait"></div>
-        <div class="look"><span>RED's look</span>
-          <button type="button" data-body="a">guy</button><button type="button" data-body="b">girl</button><small>(or press B)</small></div></div>`;
+      sc.innerHTML = `<div class="title"><h1>Baud to Love</h1><p>a dating sim for one (1) RedBoard</p></div><div class="lookrow"><div class="portrait"></div></div>`;
       sc.querySelector(".portrait").appendChild(faceCanvas);
-      sc.querySelectorAll(".look button").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); setBody(b.dataset.body); audio.init(); audio.play("select"); }));
     }
-    sc.querySelectorAll(".look button").forEach(b => b.classList.toggle("on", b.dataset.body === body));
     drawFace("neutral", s.t);
     setText("You're in the lab. It's 2 AM. The board is plugged in.\nOn the real thing the 16 LEDs on the right are the board's own LEDs and the four buttons are its push-buttons.");
     renderChoices([]); setHint("press any button (or any key) to start", true); showFlash(null);
@@ -683,7 +607,6 @@ document.addEventListener("keydown", e => {
   if (k) { e.preventDefault(); press(k); return; }
   if (e.key === "m" || e.key === "M") { toggleMute(); return; }
   if (e.key === "n" || e.key === "N") { toggleMusic(); return; }
-  if (e.key === "b" || e.key === "B") { setBody(body === "a" ? "b" : "a"); return; }
   const sc = current();
   if (sc && !(sc.isChoice && sc.isChoice()) && (e.key === " " || e.key === "Enter")) { e.preventDefault(); press(1); }
 });
