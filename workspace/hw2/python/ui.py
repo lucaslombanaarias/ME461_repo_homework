@@ -23,6 +23,7 @@ PCB_EDGE = (176, 64, 66)
 SILK = (222, 210, 200)
 
 _fonts = {}
+_sizes = {}             # font object -> requested size, for fit_font
 _background = None
 
 
@@ -32,7 +33,12 @@ def font(size, mono=False):
         names = ("consolas,menlo,dejavusansmono,liberationmono,monospace" if mono
                  else "georgia,dejavuserif,liberationserif,timesnewroman,serif")
         _fonts[key] = pygame.font.SysFont(names, size)
+        _sizes[_fonts[key]] = size
     return _fonts[key]
+
+
+def _size_of(fnt):
+    return _sizes.get(fnt, 22)
 
 
 def wrap(text, fnt, width):
@@ -51,12 +57,23 @@ def wrap(text, fnt, width):
     return lines
 
 
+def fit_font(text, size, width, max_lines, mono=False, min_size=16):
+    """The largest font size <= size at which text wraps to max_lines or fewer.
+    Fonts differ between machines, so this keeps every line inside the box."""
+    for sz in range(size, min_size - 1, -1):
+        if len(wrap(text, font(sz, mono), width)) <= max_lines:
+            return font(sz, mono)
+    return font(min_size, mono)
+
+
 def draw_text(surface, text, fnt, color, x, y, width=None, line_gap=4, max_lines=None):
     """Draw (optionally wrapped) text; returns the height used.
 
-    max_lines is a hard guard against overflowing a panel: extra lines are
-    dropped (the story tests make sure shipped text never gets that far).
+    With max_lines the font steps down (to 16 px) until the text fits, and
+    anything still over is dropped rather than drawn over the box border.
     """
+    if width and max_lines is not None:
+        fnt = fit_font(text, _size_of(fnt), width, max_lines)
     lines = wrap(text, fnt, width) if width else text.split("\n")
     if max_lines is not None:
         lines = lines[:max_lines]

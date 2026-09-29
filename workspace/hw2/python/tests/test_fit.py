@@ -33,6 +33,9 @@ class Fit(unittest.TestCase):
             if "text" in node and Story.kind(node) != "ending":
                 n = len(self.lines(node["text"], 22, dialogue.TEXT_WIDTH))
                 self.assertLessEqual(n, dialogue.TEXT_MAX_LINES, f"{nid}: {n} lines")
+                # Windows fonts are wider than the ones here: even at 24 px the text must still fit
+                self.assertLessEqual(len(self.lines(node["text"], 24, dialogue.TEXT_WIDTH)), dialogue.TEXT_MAX_LINES,
+                                     f"{nid}: too long for a wider font")
 
     def test_choice_labels_fit(self):
         for nid, node in self.story.nodes.items():

@@ -127,7 +127,7 @@
     "jealous": {
       "mood": "x",
       "face": "angry",
-      "text": "The ESP32. The Wi-Fi one that reboots whenever its watchdog gets bored. It got a 3D-printed case with its name on it. I got a coffee ring and a sticker that says 'DO NOT REMOVE'.\nAlso my LEDs are showing an X right now and I didn't ask them to, so look at the board.",
+      "text": "The ESP32. The Wi-Fi one that reboots whenever its watchdog gets bored. It got a 3D-printed case with its name on it. I got a coffee ring.\nAlso my LEDs are showing an X right now and I didn't ask them to. Look at the board.",
       "choices": [
         {
           "label": "Kidding. You're the only board for me.",
