@@ -215,16 +215,24 @@ class Audio:
         self.music(None)
 
     def _apply_volume(self):
-        if self.enabled:
-            self.channel.set_volume(1.0 if self.music_on and not self.muted else 0.0)
+        """Pause/unpause rather than volume 0, which some mixer builds do not undo cleanly."""
+        if not self.enabled:
+            return
+        if self.muted:
+            pygame.mixer.pause()                        # everything, including the music channel
+            return
+        pygame.mixer.unpause()
+        self.channel.set_volume(1.0)
+        if not self.music_on:
+            self.channel.pause()                        # music only; effects keep playing
 
     def toggle_mute(self):
-        """M: mute everything, instantly (music keeps looping silently)."""
+        """M: mute everything, instantly (music keeps its place and resumes)."""
         self.muted = not self.muted
-        self._apply_volume()
         if self.enabled and self.muted:
             for i in range(1, pygame.mixer.get_num_channels()):
                 pygame.mixer.Channel(i).stop()          # cut any sound effect mid-play
+        self._apply_volume()
         return self.muted
 
     def toggle_music(self):

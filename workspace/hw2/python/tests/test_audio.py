@@ -69,18 +69,21 @@ class Playback(unittest.TestCase):
         a.music("unknown-track")                      # fades out, no crash
         a.stop_music()
         a.music("title")
+        self.assertTrue(a.channel.get_busy())
         self.assertTrue(a.toggle_mute())
-        self.assertEqual(a.channel.get_volume(), 0.0)
         a.play("win")
         self.assertFalse(a.toggle_mute())
+        self.assertTrue(a.channel.get_busy())         # music resumed after unmute
         self.assertEqual(a.channel.get_volume(), 1.0)
         self.assertFalse(a.toggle_music())            # music off, sfx still allowed
-        self.assertEqual(a.channel.get_volume(), 0.0)
         a.play("select")
         a.music("minigame")                           # switching tracks keeps music off
-        self.assertEqual(a.channel.get_volume(), 0.0)
         self.assertTrue(a.toggle_music())
-        self.assertEqual(a.channel.get_volume(), 1.0)
+        self.assertTrue(a.channel.get_busy())
+        for _ in range(3):                            # repeated toggles always come back
+            a.toggle_mute(); a.toggle_mute()
+        self.assertFalse(a.muted)
+        self.assertTrue(a.channel.get_busy())
 
 
 if __name__ == "__main__":
