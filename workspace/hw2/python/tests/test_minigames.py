@@ -171,6 +171,14 @@ class Pong(unittest.TestCase):
         s.update(pong.DONE_TIME + 0.1)
         self.assertEqual(p.result, {"won": False, "rounds": 0})
 
+    def test_ball_falls_straight(self):
+        m, s, p = make(PongScene, rounds=5)
+        self.start(s)
+        col = s.col
+        while s.phase == "play" and s.row < 4:
+            s.update(0.01)
+            self.assertEqual(s.col, col)                 # no sideways drift
+
     def test_ball_stays_on_grid_and_speeds_up(self):
         m, s, p = make(PongScene, rounds=20)
         self.start(s)

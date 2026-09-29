@@ -510,23 +510,21 @@ function ReactionScene(node) {
 }
 
 // ---------------- rally (one-LED pong) ----------------
-const P_TICK_START = 0.42, P_TICK_MIN = 0.18, P_TICK_STEP = 0.025, P_MISSES = 3, P_POINT = 0.7, P_DONE = 1.5;
+const P_TICK_START = 0.5, P_TICK_MIN = 0.22, P_TICK_STEP = 0.02, P_MISSES = 3, P_POINT = 0.7, P_DONE = 1.5;
 function PongScene(node) {
   const s = base();
   const target = Math.max(1, node.rounds || 8);
-  let phase = "intro", phaseT = 0, tickT = 0, col = 1, row = 0, dx = 0, dy = 1, paddle = 1, returns = 0, misses = 0, last = "";
+  let phase = "intro", phaseT = 0, tickT = 0, col = 1, row = 0, dy = 1, paddle = 1, returns = 0, misses = 0, last = "";
   const setPhase = p => { phase = p; phaseT = s.t; };
   const tick = () => Math.max(P_TICK_MIN, P_TICK_START - P_TICK_STEP * returns);
   const rnd3 = () => Math.floor(Math.random() * 3);
-  const serve = () => { col = rnd3(); row = 0; dy = 1; dx = rnd3() - 1; tickT = s.t; setPhase("play"); audio.play("row1"); };
-  const step = () => {
-    const lastStep = (dy === 1 && row === 3) || (dy === -1 && row === 1);
-    if (!lastStep) { let nc = col + dx; if (nc < 0 || nc > 2) { dx = -dx; nc = col + dx; } col = nc; }
+  const serve = () => { col = rnd3(); row = 0; dy = 1; tickT = s.t; setPhase("play"); audio.play("row1"); };
+  const step = () => {                       // the ball falls straight down its column
     row += dy;
     if (row === 4) {
-      if (paddle === col) { returns++; dy = -1; dx = rnd3() - 1; last = "point"; audio.play("row4"); if (returns >= target) { setPhase("done"); audio.play("win"); } else setPhase("point"); }
+      if (paddle === col) { returns++; dy = -1; last = "point"; audio.play("row4"); if (returns >= target) { setPhase("done"); audio.play("win"); } else setPhase("point"); }
       else { misses++; last = "miss"; audio.play("fail"); setPhase(misses >= P_MISSES ? "done" : "miss"); }
-    } else if (row === 0) { dy = 1; dx = rnd3() - 1; audio.play("row1"); }
+    } else if (row === 0) { dy = 1; col = rnd3(); audio.play("row1"); }   // RED returns it down a column of its choosing
   };
   s.enter = () => { audio.music("minigame"); };
   s.onButton = k => {
@@ -553,7 +551,7 @@ function PongScene(node) {
   };
   s.render = () => {
     if (phase === "intro") {
-      setScene(`<h2 class="headline">Rally</h2><p class="sub">minigame</p><p class="rules">The ball drops from RED's row to yours. Buttons 1, 2, 3 put your paddle in the left, middle or right column of the bottom row; button 4 serves. Return ${target} balls to win, miss ${P_MISSES} and it's over.</p>`);
+      setScene(`<h2 class="headline">Rally</h2><p class="sub">minigame</p><p class="rules">The ball drops straight down a column, from RED's row to yours. Buttons 1, 2, 3 put your paddle in the left, middle or right column of the bottom row; 4 serves. Return ${target} balls to win, miss ${P_MISSES} and it's over.</p>`);
       setText(node.intro || ""); renderChoices([]); setHint("press any button when ready", true); showFlash(null); return;
     }
     let head, sub;

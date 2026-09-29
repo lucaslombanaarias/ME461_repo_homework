@@ -1,11 +1,11 @@
 """Rally (one-LED pong) on the 3x5 grid.
 
-The ball is one LED.  It starts on RED's side (row 0) and drops one row per
-tick, drifting sideways and bouncing off the edge columns.  Your paddle is
-one LED in the bottom row; buttons 1, 2, 3 put it in column 0, 1, 2 and
-button 4 serves.  Catch the ball when it reaches the bottom row and it goes
-back up; RED always returns it, a little faster each time.  Return `rounds`
-balls to win; miss MISSES and it's over.
+The ball is one LED.  It starts on RED's side (row 0) and drops straight
+down its column one row per tick.  Your paddle is one LED in the bottom
+row; buttons 1, 2, 3 put it in column 0, 1, 2 and button 4 serves.  Catch
+the ball when it reaches the bottom row and it goes back up; RED returns it
+down a (possibly different) column, a little faster each time.  Return
+`rounds` balls to win; miss MISSES and it's over.
 
 Phases:  intro -> serve -> play -> (point | miss) -> serve ... -> done
 Pops with {"won": bool, "rounds": returns}.
@@ -18,7 +18,7 @@ import ui
 from audio import audio
 from engine import Scene
 
-TICK_START, TICK_MIN, TICK_STEP = 0.42, 0.18, 0.025   # seconds per row of ball travel
+TICK_START, TICK_MIN, TICK_STEP = 0.5, 0.22, 0.02    # seconds per row of ball travel
 MISSES = 3
 POINT_TIME = 0.7                                       # pause after a catch or a miss
 INTRO_LOCK = 0.3
@@ -35,7 +35,7 @@ class PongScene(Scene):
         self.phase = "intro"
         self.phase_t = 0.0
         self.tick_t = 0.0
-        self.col, self.row, self.dx, self.dy = 1, 0, 0, 1
+        self.col, self.row, self.dy = 1, 0, 1
         self.paddle = 1
         self.returns = 0
         self.misses = 0
@@ -54,28 +54,17 @@ class PongScene(Scene):
 
     def _serve(self):
         self.col, self.row, self.dy = self.rng.randint(0, 2), 0, 1
-        self.dx = self.rng.choice((-1, 0, 1))
         self.tick_t = self.t
         self._set_phase("play")
         audio.play("row1")
 
     def _step(self):
-        """Advance the ball one row; bounce off the walls.  The last step into
-        either end row goes straight down/up, so the column you see at row 3
-        is where the ball lands."""
-        last_step = (self.dy == 1 and self.row == 3) or (self.dy == -1 and self.row == 1)
-        if not last_step:
-            nc = self.col + self.dx
-            if nc < 0 or nc > 2:
-                self.dx = -self.dx
-                nc = self.col + self.dx
-            self.col = nc
+        """Advance the ball one row straight down (or up) its column."""
         self.row += self.dy
         if self.row == 4:                       # your row: catch it?
             if self.paddle == self.col:
                 self.returns += 1
                 self.dy = -1
-                self.dx = self.rng.choice((-1, 0, 1))
                 self.last = "point"
                 audio.play("row4")
                 if self.returns >= self.target:
@@ -88,9 +77,9 @@ class PongScene(Scene):
                 self.last = "miss"
                 audio.play("fail")
                 self._set_phase("done" if self.misses >= MISSES else "miss")
-        elif self.row == 0:                     # RED's row: always returned
+        elif self.row == 0:                     # RED's row: returned down a column of its choosing
             self.dy = 1
-            self.dx = self.rng.choice((-1, 0, 1))
+            self.col = self.rng.randint(0, 2)
             audio.play("row1")
 
     # -- input ----------------------------------------------------------
@@ -151,8 +140,8 @@ class PongScene(Scene):
             x, y0, w, h = 40, 130, 700, 230
             ui.draw_panel(screen, (x, y0, w, h))
             y = y0 + 20 + ui.draw_text(screen, self.node.get("intro", ""), ui.font(22), ui.TEXT, x + 24, y0 + 20, width=w - 48, max_lines=3)
-            rules = (f"The ball drops from RED's row to yours. Buttons 1, 2, 3 put your paddle in the left, middle or\n"
-                     f"right column of the bottom row; button 4 serves. Return {self.target} balls to win, miss {MISSES} and it's over.")
+            rules = (f"The ball drops straight down a column, from RED's row to yours. Buttons 1, 2, 3 put your paddle in\n"
+                     f"the left, middle or right column of the bottom row; 4 serves. Return {self.target} balls to win, miss {MISSES} and it's over.")
             ui.draw_text(screen, rules, ui.font(18), ui.DIM, x + 24, y + 10, width=w - 48, max_lines=3)
             ui.draw_hint(screen, "press any button when ready", x + w // 2, y0 + h + 30, self.t)
             return

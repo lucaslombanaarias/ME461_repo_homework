@@ -407,7 +407,7 @@
     "rally_intro": {
       "mood": "happy",
       "face": "happy",
-      "text": "Rally. I send a ball down the board, you catch it with the bottom row. Buttons 1, 2, 3 pick your column, button 4 serves.\nI return everything. Return eight and I'll believe you can keep up.",
+      "text": "Rally. I drop a ball straight down one of my three columns and you catch it with the bottom row. Buttons 1, 2, 3 pick your column, 4 serves.\nI return everything, and not always down the same column. Return eight and I'll believe you can keep up.",
       "choices": [
         {
           "label": "Serve it.",
@@ -431,7 +431,7 @@
     "rally_stakes": {
       "mood": "neutral",
       "face": "neutral",
-      "text": "Eight. Miss three and it's over. I speed up every time you get one back, because that's what I do.\nHands on 1, 2 and 3. Serve with 4.",
+      "text": "Eight. Miss three and it's over. I speed up every time you get one back, because that's what I do.\nWatch my row to see which column it's coming down. Hands on 1, 2 and 3. Serve with 4.",
       "next": "test3"
     },
     "test3": {
