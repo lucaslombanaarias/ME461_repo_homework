@@ -8,10 +8,11 @@ import time
 
 # Bit in the received word for button 1, 2, 3, 4 (in that order).
 #
-# The firmware sets bit 0 for GPIO4 ... bit 3 for GPIO7.  On this board
-# button 1 is wired to GPIO7, so the order is reversed.  If tools/board_test.py
-# lights the wrong row for a button, fix it here and nowhere else.
-BUTTON_BITS = [3, 2, 1, 0]
+# The firmware sets bit 0 for GPIO4 ... bit 3 for GPIO7, and that is the
+# order we use: button 1 = GPIO4 (top LED row), button 4 = GPIO7.  If
+# tools/board_test.py lights the wrong row for a button, fix it here and
+# nowhere else (e.g. [3, 2, 1, 0] mirrors it).
+BUTTON_BITS = [0, 1, 2, 3]
 
 
 def unpack(raw):

@@ -17,11 +17,13 @@ class FakeClock:
 
 
 class Mapping(unittest.TestCase):
-    def test_reversed_bit_order(self):
-        # button 1 = GPIO7 = bit 3 ... button 4 = GPIO4 = bit 0
-        self.assertEqual(buttons.unpack(0b1000), 0b0001)
-        self.assertEqual(buttons.unpack(0b0001), 0b1000)
+    def test_bit_order(self):
+        # button 1 = GPIO4 = bit 0 ... button 4 = GPIO7 = bit 3
+        self.assertEqual(buttons.unpack(0b0001), 0b0001)
+        self.assertEqual(buttons.unpack(0b1000), 0b1000)
         self.assertEqual(buttons.unpack(0b0110), 0b0110)
+        for k, b in enumerate(buttons.BUTTON_BITS):
+            self.assertEqual(buttons.unpack(1 << b), 1 << k)
 
     def test_ignores_high_bits(self):
         self.assertEqual(buttons.unpack(0xFFF0), 0)

@@ -22,8 +22,8 @@ python tools/board_test.py --fake        # no board: keys 1-4 are the buttons
 ```
 
 Hold button k → row k−1 of the grid lights on the board and in the window, and
-the counter for button k goes up by one per press. If the wrong row lights,
-edit `BUTTON_BITS` in `buttons.py`. Press `G` to cycle glyphs and hold the
+the counter for button k goes up by one per press. Button 1 is the one on
+GPIO4. If the wrong row lights, edit `BUTTON_BITS` in `buttons.py`. Press `G` to cycle glyphs and hold the
 board so they read correctly (buzzer above the LED block).
 
 ## 2. Play

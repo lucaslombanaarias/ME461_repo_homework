@@ -79,9 +79,8 @@ LED13–16 → 157–160 (IC3).
 | 2 (`0x4`) | GPIO6 |
 | 3 (`0x8`) | GPIO7 |
 
-❓ Which physical button is "1" depends on how yours are wired. Default
-assumption (from your table): **button 1 = GPIO7 = bit 3**, …, button 4 =
-GPIO4 = bit 0, i.e. reversed. `buttons.py` has one `BUTTON_BITS` list to
+❓ Which physical button is "1" depends on how yours are wired. Verified on the board:
+**button 1 = GPIO4 = bit 0**, …, button 4 = GPIO7 = bit 3. `buttons.py` has one `BUTTON_BITS` list to
 flip if the milestone-1 test shows otherwise.
 
 ### Buzzer
