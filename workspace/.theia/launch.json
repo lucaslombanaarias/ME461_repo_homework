@@ -9,6 +9,15 @@
                 "name": "HW2code",
                 "resourceId": "/HW2code"
             }
+        },
+        {
+            "name": "hw3",
+            "type": "ccs-debug",
+            "request": "launch",
+            "projectInfo": {
+                "name": "hw3",
+                "resourceId": "/hw3"
+            }
         }
     ]
 }
