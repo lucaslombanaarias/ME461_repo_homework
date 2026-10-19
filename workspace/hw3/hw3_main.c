@@ -635,9 +635,11 @@ void main(void)
             // LLA - HW3: raw counts are what JOY_CENTER_X/Y and DEADBAND are in, volts just to compare with Lab 4.
             // Only the first numdigits of entered[] mean anything, the rest are left over from the last code.
             // pb is the debounced button bits (1 = PB1, 2 = PB2, 4 = PB3, 8 = PB4) to check which button is which.
-            serial_printf(&SerialA,"X: %d Y: %d (%.3fV %.3fV) dx: %d dy: %d state: %s digits: %d entered: %d%d%d%d pb: %d\r\n",
+            // combo is the saved code, printed so it can be checked after PROGRAM mode (anyone on the serial port can see it).
+            serial_printf(&SerialA,"X: %d Y: %d (%.3fV %.3fV) dx: %d dy: %d state: %s digits: %d entered: %d%d%d%d pb: %d combo: %d%d%d%d\r\n",
                           adca1result, adca0result, adca1result*(3.0/4096.0), adca0result*(3.0/4096.0), joydx, joydy,
-                          statenames[lockstate], numdigits, entered[0], entered[1], entered[2], entered[3], pb_state);
+                          statenames[lockstate], numdigits, entered[0], entered[1], entered[2], entered[3], pb_state,
+                          combo[0], combo[1], combo[2], combo[3]);
             UARTPrint = 0;
         }
     }
