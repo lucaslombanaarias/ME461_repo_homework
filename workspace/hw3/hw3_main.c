@@ -3,7 +3,7 @@
 //
 // TITLE:  ME461 HW3: Joystick Combination Lock  LLA
 //   ADCA reads the joystick (ADCINA2, ADCINA3) every 1ms off EPWM5, same setup as Lab 4 Exercise 3.
-//   Flicks are digits: Up = 1, Down = 2, Left = 3, Right = 4. Four digits make a code.
+//   Flicks are digits: Up = 1, Left = 2, Down = 3, Right = 4. Four digits make a code.
 //   EPWM8A drives the latch servo and EPWM9A drives the buzzer, same setup as Lab 3.
 //   Buttons left to right: clear/relock (PB4, GPIO7), program mode when unlocked (PB3, GPIO6), save the new code (PB2, GPIO5).
 //   All the lock logic runs in ADCA_ISR so every timer in here counts in 1ms ticks.
@@ -150,16 +150,16 @@ __interrupt void ADCA_ISR (void) {
     joydigit = 0;
     if (joycentered == 1) {
         if (abs(joydx) > DEADBAND || abs(joydy) > DEADBAND) {
-            // LLA - HW3: if Up prints as 2 (or Left as 4) on the board, flip the > 0 / < 0 here
+            // LLA - HW3: if Up prints as 3 (or Left as 4) on the board, flip the > 0 / < 0 here
             if (abs(joydy) >= abs(joydx)) {
                 if (joydy > 0) {
                     joydigit = 1; // Up
                 } else {
-                    joydigit = 2; // Down
+                    joydigit = 3; // Down
                 }
             } else {
                 if (joydx < 0) {
-                    joydigit = 3; // Left
+                    joydigit = 2; // Left
                 } else {
                     joydigit = 4; // Right
                 }
