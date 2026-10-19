@@ -1,0 +1,10 @@
+{
+	"autodeskProduct": "Fusion360",
+	"type": "script",
+	"author": "Lucas Lombana Arias",
+	"description": {
+		"": "Loads the HW3 lock box parts assembled in place"
+	},
+	"supportedOS": "windows|mac",
+	"editEnabled": true
+}
