@@ -61,8 +61,8 @@ uint16_t LEDdisplaynum = 0;
 
 //LLA - HW3: EPWM8A CMPA values for the latch. TBPRD = 62500 so 4% = 2500 (-90 deg), 8% = 5000 (0 deg),
 //12% = 7500 (90 deg). Calibrate: move these until the horn lines up with the latch closed / open.
-#define SERVO_LOCKED 5000
-#define SERVO_UNLOCKED 7500
+#define SERVO_LOCKED 7500 // swapped 10/20 for the new latch bar: it blocks the catch at 90 deg
+#define SERVO_UNLOCKED 5000 // new bar clears the catch at 0 deg
 
 //LLA - HW3: timing, all in 1ms ADCA_ISR ticks
 #define DEBOUNCE_MS 20 // button has to read the same for 20ms before we believe it
