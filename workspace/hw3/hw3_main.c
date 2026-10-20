@@ -5,7 +5,8 @@
 //   ADCA reads the joystick (ADCINA2, ADCINA3) every 1ms off EPWM5, same setup as Lab 4 Exercise 3.
 //   Flicks are digits: Up = 1, Left = 2, Down = 3, Right = 4. Four digits make a code.
 //   EPWM8A drives the latch servo and EPWM9A drives the buzzer, same setup as Lab 3.
-//   Buttons left to right: clear/relock (PB4, GPIO7), program mode when unlocked (PB3, GPIO6), save the new code (PB2, GPIO5).
+//   Buttons left to right: clear/relock (PB4, GPIO7), program mode when unlocked (PB3, GPIO6), save the new code (PB2, GPIO5),
+//   clear the digits typed so far (PB1, GPIO4).
 //   All the lock logic runs in ADCA_ISR so every timer in here counts in 1ms ticks.
 //#############################################################################
 
@@ -104,6 +105,7 @@ int16_t joydy = 0;
 #define BTN_RELOCK 0x8 // leftmost: clears a half typed code, relocks, leaves program mode without saving
 #define BTN_PROGRAM 0x4 // second from left: program mode, only while unlocked
 #define BTN_SAVE 0x2 // third from left: saves the new code in program mode
+#define BTN_CLEAR 0x1 // rightmost: clears the digits typed so far, stays in the same state
 
 //LLA - HW3: push button debounce, bits are the same as ReadPushButtons() (0x1 = PB1 ... 0x8 = PB4)
 int16_t pb_raw = 0; // this sample's ReadPushButtons()
@@ -197,7 +199,7 @@ __interrupt void ADCA_ISR (void) {
 
     // LLA - HW3: lock state machine
     if (lockstate == LOCKED) {
-        if ((pb_pressed & BTN_RELOCK) == BTN_RELOCK) { // clears a half typed code
+        if ((pb_pressed & BTN_RELOCK) == BTN_RELOCK || (pb_pressed & BTN_CLEAR) == BTN_CLEAR) { // clears a half typed code
             numdigits = 0;
         }
         // LLA - HW3: a half typed code goes away after ENTRY_MS with no new flick, so a bumped stick
@@ -234,6 +236,9 @@ __interrupt void ADCA_ISR (void) {
             setLockState(LOCKED);
         }
     } else if (lockstate == PROGRAM) {
+        if ((pb_pressed & BTN_CLEAR) == BTN_CLEAR) { // start the new code over without leaving program mode
+            numdigits = 0;
+        }
         if (joydigit != 0 && numdigits < 4) {
             entered[numdigits] = joydigit;
             numdigits++;
