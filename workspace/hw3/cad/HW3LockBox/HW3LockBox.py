@@ -14,7 +14,7 @@ import adsk.core
 import adsk.fusion
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-CAD_DIR = r'C:\lucas16\ME461_repo_homework\workspace\hw3_cad'
+CAD_DIR = os.path.normpath(os.path.join(HERE, '..', '..', 'stl'))   # hw3/stl
 SERVO_STL = r'C:\lucas16\ME461_repo_homework\Robot3DParts\HS-311-1642818408 Servo Motor.stl'
 
 # (name, file, 3x3 rotation rows, translation in mm). Rotations map the

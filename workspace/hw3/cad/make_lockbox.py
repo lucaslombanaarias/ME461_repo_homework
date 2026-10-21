@@ -5,7 +5,7 @@ All dimensions are in millimeters. Every part is built from boxes and
 orientation, so none of them need supports.
 
 Run with:  python make_lockbox.py
-It writes lockbox_*.stl next to this script.
+It writes lockbox_*.stl into the hw3/stl folder.
 
 Parts
   box    open-top box with ledges that hold the servo shelf and a hole in
@@ -198,7 +198,7 @@ def arm_part():
 
 
 def main():
-    here = os.path.dirname(os.path.abspath(__file__))
+    here = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'stl'))
     parts = {'box': box_part(), 'shelf': shelf_part(), 'lid': lid_part(),
              'catch': catch_part(), 'arm': arm_part()}
     for name, tris in parts.items():
