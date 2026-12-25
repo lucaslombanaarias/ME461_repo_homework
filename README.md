@@ -10,7 +10,7 @@ My three homework projects from ME 461, Computer Control of Mechanical Systems, 
 
 Everything outside `workspace/` is ME 461 course material.
 
-## The homework
+## Homework
 
 ### HW1: Building the Green Board and C Programming
 
@@ -18,7 +18,7 @@ The first part was soldering the green breakout board and having a TA test it. T
 
 **Topics:** CPU timer interrupts, serial printing to Tera Term, formatting floats and 16-bit and 32-bit integers, writing functions in C.
 
-`workspace/hw1` is the Code Composer Studio project. All of my code is in `hw1_main.c`, and the rest of the folder is the support code that comes with the course starter project.
+`workspace/hw1` is the Code Composer Studio (CCS) project. All of my code is in `hw1_main.c`, and the rest of the folder is the support code that comes with the course starter project.
 
 ### HW2: Baud to Love
 
@@ -40,7 +40,7 @@ A 3D printed box that unlocks when you flick the right four-digit code on the jo
 
 **Topics:** reading the joystick with the ADC every millisecond, PWM for the servo and the buzzer, button debouncing, a four-state state machine that runs inside one interrupt.
 
-`workspace/hw3` is the Code Composer Studio project, and all of my code is in `hw3_main.c`. The part files are in `workspace/hw3/stl` with the scripts that make them in `workspace/hw3/cad`. Only three of the five parts were printed: the box, the lid and the catch that hooks under the servo horn. The shelf and arm files were not used, so the servo sits taped inside the box and its own horn works as the latch.
+`workspace/hw3` is the CCS project, and all of my code is in `hw3_main.c`. The part files are in `workspace/hw3/stl` with the scripts that make them in `workspace/hw3/cad`. Only three of the five parts were printed: the box, the lid and the catch that hooks under the servo horn. The shelf and arm files were not used, so the servo sits taped inside the box and its own horn works as the latch.
 
 <img src="workspace/hw3/photos/1_full_setup.jpg" alt="The lock box next to the RedBoard and joystick" width="450">
 
