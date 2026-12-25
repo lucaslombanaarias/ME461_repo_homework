@@ -34,9 +34,9 @@ The game is in `workspace/hw2/python`. `main.py` starts it, and `tools/board_tes
 
 A 3D printed box that unlocks when you flick the right four-digit code on the joystick. Up, left, down and right are the digits 1 to 4. A correct code makes a small servo motor swing a latch clear so the lid lifts off, and the box locks itself again after ten seconds. A wrong code sets off an alarm on the buzzer and ignores the joystick for three seconds. While the box is open, the push buttons let you set a new code. The buzzer and LEDs show what the box is doing the whole time.
 
-<a href="https://www.youtube.com/watch?v=94I_HBN0_Kk"><img src="workspace/hw3/photos/demo_preview.webp" alt="Sped-up preview of the demo: a code is entered on the joystick and the lid comes off the box" width="300"></a>
+<a href="https://www.youtube.com/watch?v=t5xtK3SbRKY"><img src="workspace/hw3/photos/demo_preview.webp" alt="Sped-up preview of the demo: a code is entered on the joystick and the lid comes off the box" width="300"></a>
 
-**[Watch the demo on YouTube](https://www.youtube.com/watch?v=94I_HBN0_Kk)**
+**[Watch the demo on YouTube](https://www.youtube.com/watch?v=t5xtK3SbRKY)**
 
 **Topics:** reading the joystick with the ADC every millisecond, PWM for the servo and the buzzer, button debouncing, a four-state state machine that runs inside one interrupt.
 
